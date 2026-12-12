@@ -9,6 +9,7 @@ import { play } from "@/lib/sound/sfx";
 import LessonDrop, { type MakeMode } from "./LessonDrop";
 import AiPicker, { AiSummary, type PickerProps } from "./AiPicker";
 import AiSettings from "./AiSettings";
+import CheerBubble, { HELLOS } from "./CheerBubble";
 import EvelynChat from "@/components/chat/EvelynChat";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
@@ -441,7 +442,8 @@ export default function ReviewerMaker() {
           onOpenSettings={openSettings}
         />
       </div>
-      <p className="maker-foot">Made with love for Eve</p>
+      <footer className="maker-foot">Made with love for Eve</footer>
+      <CheerBubble className="maker-cheer" opening={HELLOS} />
       <AiSettings open={settingsOpen} onClose={closeSettings}>
         <AiPicker {...pickerProps} idPrefix="settings-" />
         <p className="settings-backup">

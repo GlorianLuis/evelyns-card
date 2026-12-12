@@ -12,6 +12,7 @@
 .maker-stage {
   position: relative;
   z-index: 1;
+  margin-block: auto;
   width: 100%;
   max-width: 460px;
   /* how far the card sits below the top of the mascot; the chat lines up with the card (ark, 2026-12-13) */
@@ -71,12 +72,15 @@
 @media (max-width: 959px) {
   .show-card .maker-chat,
   .show-chat .maker-main,
-  .show-chat .maker-foot {
+  .show-chat .maker-foot,
+  .show-chat .maker-cheer {
     display: none;
   }
   .maker.show-chat {
-    justify-content: flex-start;
     padding-top: 60px;
+  }
+  .show-chat .maker-stage {
+    margin-block: 0;
   }
   .show-chat .maker-stage {
     max-width: 560px;
@@ -196,8 +200,12 @@
   font-size: 15px;
 }
 
+/* the footer sits at the bottom of the page; the stage stays centered in the space above it (ark, 2026-12-13) */
 .maker-foot {
-  margin-top: 18px;
+  position: relative;
+  z-index: 1;
+  padding-top: 16px;
+  text-align: center;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
@@ -276,7 +284,7 @@
     gap: 12px;
   }
   .maker-foot {
-    margin-top: 12px;
+    padding-top: 12px;
   }
 }
 

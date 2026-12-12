@@ -26,15 +26,29 @@ const CHEERS = [
   "Ace mo 'yan ganda, sure ako!",
 ];
 
+// hellos for the main page, before any reviewer is made (ark, 2026-12-13)
+export const HELLOS = [
+  "Hi ganda! Ready ka na mag-review?",
+  "Upload mo na lesson mo be, ako bahala!",
+  "Hello be! Kaya natin 'to today.",
+  "Study date tayo? Ikaw review, ako cheer!",
+];
+
 // after a while the bubble tucks away and only ark stays; tapping him says something new
 const SHOW_MS = 9000;
 
-function pick(except?: string) {
-  const options = CHEERS.filter((c) => c !== except);
+function pick(from: string[], except?: string) {
+  const options = from.filter((c) => c !== except);
   return options[Math.floor(Math.random() * options.length)];
 }
 
-export default function CheerBubble() {
+type Props = {
+  // what the first note is picked from; taps after that pick from these and the cheers
+  opening?: string[];
+  className?: string;
+};
+
+export default function CheerBubble({ opening = CHEERS, className = "" }: Props) {
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
@@ -44,10 +58,12 @@ export default function CheerBubble() {
   // pop in a moment after the reviewer shows up
   useEffect(() => {
     const timer = setTimeout(() => {
-      setMessage(pick());
+      setMessage(pick(opening));
       setOpen(true);
     }, 700);
     return () => clearTimeout(timer);
+    // only the first note on arrival; changing the list later shouldn't pop it again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -59,7 +75,7 @@ export default function CheerBubble() {
   if (gone || !message) return null;
 
   return (
-    <aside className="cheer" aria-label="A note from ark">
+    <aside className={`cheer ${className}`} aria-label="A note from ark">
       {open && (
         <div className="cheer-bubble" key={message}>
           <p aria-live="polite">{message}</p>
@@ -76,7 +92,7 @@ export default function CheerBubble() {
         onClick={() => {
           play("add");
           setTapped(true);
-          setMessage(pick(message));
+          setMessage(pick(opening === CHEERS ? CHEERS : [...opening, ...CHEERS], message));
           setOpen(true);
         }}
       >
