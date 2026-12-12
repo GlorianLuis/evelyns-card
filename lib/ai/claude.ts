@@ -18,7 +18,7 @@ function friendly(error: unknown): Error {
   if (error instanceof Anthropic.RateLimitError) return new FriendlyError("Claude is busy or your account hit its limit. Wait a minute and try again.", true);
   if (error instanceof Anthropic.BadRequestError) {
     const message = error.message.toLowerCase();
-    if (message.includes("credit")) return new FriendlyError("Your Anthropic account is out of credits. Add some in the Anthropic Console.");
+    if (message.includes("credit")) return new FriendlyError("Your Anthropic account is out of credits. Add some in the Anthropic Console.", true);
     return new FriendlyError("Claude couldn't read this PDF. Try a smaller file or fewer pages.");
   }
   if (error instanceof Anthropic.InternalServerError) return new FriendlyError("Claude is overloaded right now. Try again in a moment.", true);
@@ -27,9 +27,9 @@ function friendly(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-// opus 5.5 first: strongest at long, faithful, structured writing at a fair price.
-// fable is left out of auto on purpose: it costs twice as much (ark, 2026-12-13)
-const CLAUDE_ORDER = [/^claude-opus-5-5/, /^claude-opus-5/, /^claude-sonnet-5-5/, /^claude-opus-4-8/, /^claude-sonnet-5/, /^claude-opus/, /^claude-sonnet/];
+// claude has no free models, so auto picks the cheapest current ones: haiku 5.5, then sonnet 5.5.
+// older models and the pricier opus and fable are only used when picked by hand (ark, 2026-12-13)
+const CLAUDE_ORDER = [/^claude-haiku-5-5/, /^claude-sonnet-5-5/];
 
 export const claude: Provider = {
   id: "claude",
@@ -38,6 +38,7 @@ export const claude: Provider = {
   keyPlaceholder: "sk-ant-…",
   keyUrl: "https://console.anthropic.com/settings/keys",
   keyHint: "Get a key from the Anthropic Console",
+  autoLabel: "lowest cost",
 
   async listModels(apiKey, signal) {
     try {
@@ -56,7 +57,7 @@ export const claude: Provider = {
     for (const pattern of CLAUDE_ORDER) {
       for (const model of models) if (pattern.test(model.id) && !ranked.includes(model)) ranked.push(model);
     }
-    return ranked.length ? ranked : models;
+    return ranked;
   },
 
   async generate({ apiKey, model, pdfs, onText, signal }) {

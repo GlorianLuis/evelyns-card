@@ -184,3 +184,14 @@
     flex: 1;
   }
 }
+
+/* the spinner while the pdf is being made */
+.result-spin {
+  animation: result-spin 0.9s linear infinite;
+}
+
+@keyframes result-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

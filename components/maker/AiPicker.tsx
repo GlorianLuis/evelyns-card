@@ -91,7 +91,10 @@ export default function AiPicker(props: Props) {
             Model
           </label>
           <select id={modelFieldId} className="model-select" value={modelId} onChange={(event) => onModel(event.target.value)}>
-            <option value={AUTO_MODEL}>Auto · best for reviewers{autoPick ? ` (${autoPick.label})` : ""}</option>
+            <option value={AUTO_MODEL}>
+              Auto · {provider.autoLabel}
+              {autoPick ? ` (${autoPick.label})` : ""}
+            </option>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}

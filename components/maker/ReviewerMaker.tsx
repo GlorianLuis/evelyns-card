@@ -11,8 +11,8 @@ import AiPicker, { AiSummary } from "./AiPicker";
 import AiSettings from "./AiSettings";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
-import { getProvider } from "@/lib/ai/providers";
-import { runReviewer } from "@/lib/ai/run";
+import { PROVIDERS, getProvider } from "@/lib/ai/providers";
+import { runReviewer, type Route } from "@/lib/ai/run";
 import { AUTO_MODEL, FriendlyError, type LessonPdf, type ModelOption, type ProviderId } from "@/lib/ai/types";
 import { cleanReviewerHtml, looksComplete } from "@/lib/reviewer/clean-html";
 import { reviewerTitle, type ReviewerOutcome } from "@/lib/reviewer/outcome";
@@ -61,7 +61,7 @@ export default function ReviewerMaker() {
   const [loaded, setLoaded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const [progress, setProgress] = useState({ words: 0, step: 1, steps: 1, lessonName: "", modelLabel: "" });
+  const [progress, setProgress] = useState({ words: 0, step: 1, steps: 1, lessonName: "", modelLabel: "", switchNote: "" });
   const [makeError, setMakeError] = useState("");
   const [outcomes, setOutcomes] = useState<ReviewerOutcome[]>([]);
 
@@ -187,6 +187,14 @@ export default function ReviewerMaker() {
 
     const chosen = models.find((m) => m.id === modelId);
     const candidates = chosen ? [chosen] : provider.rankForReviewer(models).slice(0, AUTO_TRIES);
+    // the chosen ai first, then every other ai with a saved key as a backup, free gemini first
+    const routes: Route[] = [
+      { provider, apiKey: apiKey.trim(), candidates },
+      ...PROVIDERS.flatMap((p) => {
+        const key = keys[p.id]?.trim();
+        return p.id !== providerId && key ? [{ provider: p, apiKey: key }] : [];
+      }),
+    ];
     const jobs = combined ? [files] : files.map((f) => [f]);
 
     const controller = new AbortController();
@@ -200,19 +208,23 @@ export default function ReviewerMaker() {
       const names = job.map((f) => f.name);
       const title = reviewerTitle(names);
       let words = 0;
-      setProgress({ words: 0, step: index + 1, steps: jobs.length, lessonName: combined ? `${names.length} lessons` : names[0], modelLabel: candidates[0]?.label ?? "" });
+      setProgress({ words: 0, step: index + 1, steps: jobs.length, lessonName: combined ? `${names.length} lessons` : names[0], modelLabel: candidates[0]?.label ?? "", switchNote: "" });
 
       try {
         const pdfs: LessonPdf[] = await Promise.all(job.map(async (f) => ({ name: f.name, base64: await readBase64(f) })));
         const { raw, model } = await runReviewer({
-          provider,
-          apiKey: apiKey.trim(),
-          candidates,
+          routes,
           pdfs,
+          tries: AUTO_TRIES,
           signal: controller.signal,
-          onModel: (m) => {
+          onModel: (m, ai, switchedFrom) => {
             words = 0;
-            setProgress((p) => ({ ...p, words: 0, modelLabel: m.label }));
+            setProgress((p) => ({
+              ...p,
+              words: 0,
+              modelLabel: m.label,
+              switchNote: switchedFrom ? `${switchedFrom.name} ran out for now, so ${ai.name} took over.` : p.switchNote,
+            }));
           },
           onText: (chunk) => {
             words += chunk.split(/\s+/).filter(Boolean).length;
@@ -279,6 +291,8 @@ export default function ReviewerMaker() {
     onModel: chooseModel,
   };
 
+  const backups = PROVIDERS.filter((p) => p.id !== providerId && keys[p.id]?.trim()).map((p) => p.name);
+
   // her face follows what is happening
   const mood: Mood = stage === "making" ? "sleepy" : makeError || fileError || keyState === "bad" ? "crying" : "happy";
 
@@ -344,6 +358,11 @@ export default function ReviewerMaker() {
       </div>
       <AiSettings open={settingsOpen} onClose={() => setSettingsOpen(false)}>
         <AiPicker {...pickerProps} idPrefix="settings-" />
+        <p className="settings-backup">
+          {backups.length
+            ? `Backup: ${backups.join(" and ")}. If ${provider.name} runs out, it takes over by itself.`
+            : `Tip: save a key for another AI too. If ${provider.name} runs out, that one takes over by itself.`}
+        </p>
       </AiSettings>
     </main>
   );

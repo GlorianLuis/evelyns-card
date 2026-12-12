@@ -1,6 +1,6 @@
 import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { errorText, readSseJson } from "./sse";
-import { FriendlyError, type ModelOption, type Provider } from "./types";
+import { FriendlyError, newestGeneration, type ModelOption, type Provider } from "./types";
 
 const BASE = "https://api.openai.com/v1";
 
@@ -31,6 +31,7 @@ export const openai: Provider = {
   keyPlaceholder: "sk-…",
   keyUrl: "https://platform.openai.com/api-keys",
   keyHint: "Get a key from the OpenAI dashboard",
+  autoLabel: "lowest cost",
 
   async listModels(apiKey, signal) {
     const response = await fetch(`${BASE}/models`, { headers: { authorization: `Bearer ${apiKey}` }, signal });
@@ -46,10 +47,16 @@ export const openai: Provider = {
       .map((id): ModelOption => ({ id, label: id }));
   },
 
+  // openai has no free models, so auto picks the cheapest current ones: the newest gpt's mini first,
+  // no dated snapshots and no older generations (ark, 2026-12-13)
   rankForReviewer(models) {
-    const gpt = models.filter((m) => m.id.startsWith("gpt-"));
-    const rest = models.filter((m) => !m.id.startsWith("gpt-"));
-    return [...gpt, ...rest];
+    const current = newestGeneration(
+      models.filter((m) => /^gpt-\d/.test(m.id) && !/pro|\d{4}-\d{2}-\d{2}/.test(m.id)),
+      (m) => parseFloat(m.id.match(/^gpt-(\d+(?:\.\d+)?)/)?.[1] ?? "0"),
+    );
+    const mini = current.filter((m) => /mini/.test(m.id));
+    const full = current.filter((m) => !/mini/.test(m.id));
+    return [...mini, ...full];
   },
 
   async generate({ apiKey, model, pdfs, onText, signal }) {

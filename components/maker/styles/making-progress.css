@@ -62,3 +62,10 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* says when the work hopped to a backup ai */
+.making-switch {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-text);
+}

@@ -19,6 +19,8 @@ export type Provider = {
   keyPlaceholder: string;
   keyUrl: string;
   keyHint: string;
+  // what auto picks on this ai, shown in the model list
+  autoLabel: string;
   listModels: (apiKey: string, signal?: AbortSignal) => Promise<ModelOption[]>;
   // best first for writing a long, structured reviewer; auto mode tries them in this order
   rankForReviewer: (models: ModelOption[]) => ModelOption[];
@@ -26,7 +28,7 @@ export type Provider = {
 };
 
 // errors with a message that's safe and friendly to show the person.
-// retryable means another model might work (busy, over a limit, not on this key)
+// retryable means another model, or another ai, might work (busy, over a limit, out of credit, not on this key)
 export class FriendlyError extends Error {
   constructor(
     message: string,
@@ -34,6 +36,13 @@ export class FriendlyError extends Error {
   ) {
     super(message);
   }
+}
+
+// the newest generation in a list, e.g. 3 for gemini 3.x; older generations are being shut down,
+// so they're dropped from the list (ark, 2026-12-13)
+export function newestGeneration<T>(items: T[], version: (item: T) => number): T[] {
+  const newest = Math.max(0, ...items.map((item) => Math.floor(version(item))));
+  return newest ? items.filter((item) => Math.floor(version(item)) === newest) : items;
 }
 
 export const AUTO_MODEL = "auto";

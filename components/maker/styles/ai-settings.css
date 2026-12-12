@@ -64,6 +64,16 @@
   gap: 16px;
 }
 
+/* which other ais take over when this one runs out */
+.settings-backup {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 @keyframes settings-pop {
   from {
     opacity: 0;

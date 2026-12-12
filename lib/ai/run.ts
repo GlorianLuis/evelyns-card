@@ -1,40 +1,60 @@
 import { FriendlyError, type LessonPdf, type ModelOption, type Provider } from "./types";
 
+// one ai to try: its key, and the models to try in order (left out = auto, found when it's reached)
+export type Route = { provider: Provider; apiKey: string; candidates?: ModelOption[] };
+
 type RunInput = {
-  provider: Provider;
-  apiKey: string;
-  candidates: ModelOption[];
+  routes: Route[];
   pdfs: LessonPdf[];
   signal: AbortSignal;
+  // how many models auto tries on each ai
+  tries: number;
   onText: (chunk: string) => void;
-  onModel: (model: ModelOption) => void;
+  // switchedFrom is set when the work just hopped over from another ai
+  onModel: (model: ModelOption, provider: Provider, switchedFrom?: Provider) => void;
 };
 
-// auto mode: try the best model first, and move to the next one only when the failure
-// says another model might work and nothing has been written yet (ark, 2026-12-13)
-export async function runReviewer({ provider, apiKey, candidates, pdfs, signal, onText, onModel }: RunInput) {
-  let lastError: unknown = new FriendlyError("No model is available for this key.");
+// try the chosen ai's models in order; when one is busy or its usage runs out before anything
+// was written, move to the next model, then hop to the next ai that has a saved key (ark, 2026-12-13)
+export async function runReviewer({ routes, pdfs, signal, tries, onText, onModel }: RunInput) {
+  // the first failure is the one worth showing if every backup fails too
+  let firstError: unknown = null;
+  let lastProvider: Provider | undefined;
 
-  for (const model of candidates) {
-    let wrote = false;
-    onModel(model);
-    try {
-      const raw = await provider.generate({
-        apiKey,
-        model,
-        pdfs,
-        signal,
-        onText: (chunk) => {
-          wrote = true;
-          onText(chunk);
-        },
-      });
-      return { raw, model };
-    } catch (error) {
-      lastError = error;
-      const tryNext = error instanceof FriendlyError && error.retryable && !wrote && !signal.aborted;
-      if (!tryNext) throw error;
+  for (const route of routes) {
+    let candidates = route.candidates;
+    if (!candidates) {
+      // a backup ai: check its key and find its models only when it's needed
+      try {
+        candidates = route.provider.rankForReviewer(await route.provider.listModels(route.apiKey, signal)).slice(0, tries);
+      } catch {
+        if (signal.aborted) break;
+        continue;
+      }
+    }
+
+    for (const model of candidates) {
+      let wrote = false;
+      onModel(model, route.provider, lastProvider && lastProvider !== route.provider ? lastProvider : undefined);
+      lastProvider = route.provider;
+      try {
+        const raw = await route.provider.generate({
+          apiKey: route.apiKey,
+          model,
+          pdfs,
+          signal,
+          onText: (chunk) => {
+            wrote = true;
+            onText(chunk);
+          },
+        });
+        return { raw, model, provider: route.provider };
+      } catch (error) {
+        firstError ??= error;
+        const tryNext = error instanceof FriendlyError && error.retryable && !wrote && !signal.aborted;
+        if (!tryNext) throw error;
+      }
     }
   }
-  throw lastError;
+  throw firstError ?? new FriendlyError("No free model is available for this key. Pick a model in Settings.");
 }

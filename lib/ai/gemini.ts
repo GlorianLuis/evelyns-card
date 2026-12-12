@@ -1,6 +1,6 @@
 import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { errorText, readSseJson } from "./sse";
-import { FriendlyError, type ModelOption, type Provider } from "./types";
+import { FriendlyError, newestGeneration, type ModelOption, type Provider } from "./types";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -18,7 +18,7 @@ function friendly(status: number, message: string): FriendlyError {
   if (status === 400 && /api key/i.test(message)) return new FriendlyError("Gemini didn't accept that API key. Check it and try again.");
   if (status === 401) return new FriendlyError("Gemini didn't accept that API key. Check it and try again.");
   if (status === 403 || status === 404) return new FriendlyError("This key can't use that Gemini model. Pick another model.", true);
-  if (status === 429) return new FriendlyError("You've hit Gemini's free limit for now. Wait a minute, or try a Flash model.", true);
+  if (status === 429) return new FriendlyError("You've used up Gemini's free limit for now. Wait a while, or add another AI's key in Settings as a backup.", true);
   if (status === 400) return new FriendlyError("Gemini couldn't read this PDF. Try a smaller file or fewer pages.");
   if (status >= 500) return new FriendlyError("Gemini is overloaded right now. Try again in a moment.", true);
   return new FriendlyError("Gemini had a problem. Try again in a moment.");
@@ -30,8 +30,8 @@ function version(id: string): number {
 }
 
 const stable = (m: ModelOption) => !/preview|exp/i.test(m.id);
-const pro = (m: ModelOption) => /pro/i.test(m.id);
 const flash = (m: ModelOption) => /flash/i.test(m.id) && !/lite/i.test(m.id);
+const lite = (m: ModelOption) => /flash-lite/i.test(m.id);
 
 export const gemini: Provider = {
   id: "gemini",
@@ -40,27 +40,28 @@ export const gemini: Provider = {
   keyPlaceholder: "AIza…",
   keyUrl: "https://aistudio.google.com/apikey",
   keyHint: "Get a free key from Google AI Studio",
+  autoLabel: "free models only",
 
   async listModels(apiKey, signal) {
     const response = await fetch(`${BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": apiKey }, signal });
     if (!response.ok) throw friendly(response.status, await errorText(response));
     const body = (await response.json()) as { models?: GeminiModel[] };
-    return (body.models ?? [])
+    const usable = (body.models ?? [])
       .filter((m) => m.name.includes("gemini") && !SKIP.test(m.name))
       .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
-      .map((m) => ({ id: m.name, label: m.displayName ?? m.name.replace("models/", ""), maxOutput: m.outputTokenLimit }))
-      .sort((a, b) => version(b.id) - version(a.id));
+      .map((m) => ({ id: m.name, label: m.displayName ?? m.name.replace("models/", ""), maxOutput: m.outputTokenLimit }));
+    // gemini 2.5 shut down on 1 dec 2026; only the newest generation stays in the list
+    return newestGeneration(usable, (m) => version(m.id)).sort((a, b) => version(b.id) - version(a.id));
   },
 
-  // pro writes the most complete reviewers; flash is next and has the friendlier free limits,
-  // so auto falls back to it when pro is busy or over the free quota (ark, 2026-12-13)
+  // auto only uses the free models: flash, then flash-lite (each has its own free quota).
+  // pro has no free tier on most keys, so it's only used when picked by hand (ark, 2026-12-13)
   rankForReviewer(models) {
     const groups = [
-      models.filter((m) => pro(m) && stable(m)),
       models.filter((m) => flash(m) && stable(m)),
-      models.filter((m) => pro(m) && !stable(m)),
+      models.filter((m) => lite(m) && stable(m)),
       models.filter((m) => flash(m) && !stable(m)),
-      models,
+      models.filter((m) => lite(m) && !stable(m)),
     ];
     const ranked: ModelOption[] = [];
     for (const group of groups) for (const m of group) if (!ranked.includes(m)) ranked.push(m);

@@ -1,10 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowLeft, Download, Printer } from "lucide-react";
+import { ArrowLeft, Download, FileDown, LoaderCircle } from "lucide-react";
 import Mascot from "@/components/shared/Mascot";
 import Toggles from "@/components/shared/Toggles";
 import type { ReviewerOutcome } from "@/lib/reviewer/outcome";
+import { exportReviewerPdf } from "@/lib/reviewer/export-pdf";
+import { play } from "@/lib/sound/sfx";
+import CheerBubble from "./CheerBubble";
+import "@/components/shared/styles/button.css";
 import "./styles/reviewer-result.css";
 
 type Props = { outcomes: ReviewerOutcome[]; onNew: () => void };
@@ -12,10 +16,25 @@ type Props = { outcomes: ReviewerOutcome[]; onNew: () => void };
 export default function ReviewerResult({ outcomes, onNew }: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [active, setActive] = useState(() => Math.max(0, outcomes.findIndex((o) => o.ok)));
+  const [saving, setSaving] = useState(false);
   const current = outcomes[active];
 
-  // the browser's print dialog turns the reviewer into a pdf ("save as pdf"), on phones too
-  function savePdf() {
+  // saves a .pdf file straight away; the print dialog is only the fallback (ark, 2026-12-13)
+  async function savePdf() {
+    if (!current.ok || saving) return;
+    setSaving(true);
+    try {
+      await exportReviewerPdf(current.html, current.title);
+      play("success");
+    } catch {
+      printPdf();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // the browser's print dialog, where "save as pdf" is one of the printers
+  function printPdf() {
     const frame = frameRef.current?.contentWindow;
     if (!frame || !current.ok) return;
     const doc = frame.document;
@@ -54,9 +73,16 @@ export default function ReviewerResult({ outcomes, onNew }: Props) {
             <Download size={18} aria-hidden="true" />
             HTML
           </button>
-          <button type="button" className="button button-primary button-small" onClick={savePdf} disabled={!current.ok}>
-            <Printer size={18} aria-hidden="true" />
-            Save as PDF
+          <button
+            type="button"
+            className="button button-primary button-small"
+            onClick={savePdf}
+            disabled={!current.ok}
+            aria-busy={saving}
+            data-sfx="none"
+          >
+            {saving ? <LoaderCircle className="result-spin" size={18} aria-hidden="true" /> : <FileDown size={18} aria-hidden="true" />}
+            {saving ? "Saving…" : "Save as PDF"}
           </button>
         </div>
       </header>
@@ -107,6 +133,7 @@ export default function ReviewerResult({ outcomes, onNew }: Props) {
           </div>
         )}
       </div>
+      {outcomes.some((o) => o.ok) && <CheerBubble />}
     </div>
   );
 }
