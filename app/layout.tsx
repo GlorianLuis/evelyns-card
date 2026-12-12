@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Nunito_Sans } from "next/font/google";
+import { Fredoka, Nunito } from "next/font/google";
 import "./globals.css";
 
-// a soft serif for headings and a rounded sans for reading (ark, 2026-12-13)
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
+// rounded, friendly type to match the soft pink theme (ark, 2026-12-13)
+const fredoka = Fredoka({
+  variable: "--font-fredoka",
   subsets: ["latin"],
 });
 
-const nunito = Nunito_Sans({
+const nunito = Nunito({
   variable: "--font-nunito",
   subsets: ["latin"],
 });
@@ -20,14 +20,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fffafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#160d12" },
+    { media: "(prefers-color-scheme: light)", color: "#ffe4f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#2a0b1d" },
   ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${nunito.variable}`}>
+    <html lang="en" className={`${fredoka.variable} ${nunito.variable}`}>
       <body>{children}</body>
     </html>
   );

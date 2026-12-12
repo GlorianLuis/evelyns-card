@@ -9,16 +9,22 @@
   border: 0;
   border-radius: 999px;
   font: inherit;
-  font-weight: 700;
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.button:active {
+  transform: scale(0.98);
 }
 
 .button-primary {
   background: var(--brand);
   color: var(--on-brand);
+  box-shadow: 0 3px 0 var(--brand-hover);
 }
 
 .button-primary:hover {
@@ -27,12 +33,12 @@
 
 .button-secondary {
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 .button-tertiary {
   background: none;
-  color: var(--brand);
+  color: var(--brand-text);
   padding: 0 12px;
 }
 
@@ -40,16 +46,12 @@
   text-decoration: underline;
 }
 
-.button-small {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 15px;
-  position: relative;
+.button-wide {
+  width: 100%;
 }
 
-/* keeps a 44px tap area around the smaller header button */
-.button-small::after {
-  content: "";
-  position: absolute;
-  inset: -4px 0;
+.button-small {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
 }

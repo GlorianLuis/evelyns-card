@@ -1,49 +1,64 @@
 /* theme tokens and base rules only. feature styles live in components/<feature>/styles. */
 
-/* pink theme for evelyn's card; brand pink is for actions, neutrals for structure (ark, 2026-12-13) */
+/* brighter pink, soft and sweet: hot pink for actions, blush ground, cream accents (ark, 2026-12-13) */
 :root {
-  --bg: #fffafc;
+  --bg: #ffe4f1;
+  --bg-deep: #ffd0e6;
   --surface: #ffffff;
-  --surface-soft: #fdf0f5;
-  --text: #2b1720;
-  --text-muted: #6e5560;
-  --hairline: #f0dde5;
-  --brand: #c2255c;
-  --brand-hover: #a61e4d;
-  --brand-soft: #fce4ee;
+  --surface-soft: #fff3f9;
+  --text: #4a1235;
+  --text-muted: #8a3a63;
+  --hairline: #ffc2de;
+  --brand: #e0127a;
+  --brand-hover: #c9006b;
+  --brand-text: #c9006b;
+  --brand-soft: #ffe0ef;
   --on-brand: #ffffff;
-  --success: #2f7d4f;
-  --warning: #b35c00;
+  --decor: #ff8cc6;
+  --decor-soft: #ffb8db;
+  --cream: #fff8e7;
+  --berry: #ff4d6d;
+  --leaf: #57c38a;
+  --bunny: #ffffff;
+  --bunny-line: #4a1235;
+  --success: #1f7a47;
   --error: #c92a2a;
-  --info: #1c6dd0;
-  --focus: #e64980;
+  --error-soft: #ffe3e3;
+  --focus: #ff4fa3;
 
   --font-body: var(--font-nunito), system-ui, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-display: var(--font-fredoka), var(--font-nunito), system-ui, sans-serif;
 
-  --radius: 12px;
-  --radius-small: 8px;
-  --page-width: 720px;
+  --radius: 16px;
+  --radius-big: 28px;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #160d12;
-    --surface: #1f141a;
-    --surface-soft: #2a1922;
-    --text: #fbeef4;
-    --text-muted: #c4a9b6;
-    --hairline: #3a2630;
-    --brand: #f783ac;
-    --brand-hover: #faa2c1;
-    --brand-soft: #3d1f2d;
-    --on-brand: #2b0a19;
+    --bg: #2a0b1d;
+    --bg-deep: #220817;
+    --surface: #3a1129;
+    --surface-soft: #45152f;
+    --text: #ffd1e6;
+    --text-muted: #e0a8c4;
+    --hairline: #5a2442;
+    --brand: #ff7ab8;
+    --brand-hover: #ff9cc9;
+    --brand-text: #ff9cc9;
+    --brand-soft: #5a1d3d;
+    --on-brand: #3a0a24;
+    --decor: #8f2d63;
+    --decor-soft: #6b2149;
+    --cream: #4d2236;
+    --berry: #ff6b85;
+    --leaf: #69c995;
+    --bunny: #fff4f9;
+    --bunny-line: #3a0a24;
     --success: #69db7c;
-    --warning: #ffa94d;
     --error: #ff8787;
-    --info: #74c0fc;
-    --focus: #faa2c1;
+    --error-soft: #4a1520;
+    --focus: #ff9cc9;
     color-scheme: dark;
   }
 }
@@ -55,7 +70,6 @@
 }
 
 html {
-  scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -64,8 +78,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -74,7 +88,7 @@ h2,
 h3 {
   font-family: var(--font-display);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
   margin: 0;
 }
 
@@ -83,25 +97,23 @@ p {
 }
 
 a {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 a,
 button,
-summary {
+select,
+input,
+label {
   touch-action: manipulation;
 }
 
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
-  border-radius: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {

@@ -1,0 +1,173 @@
+/* one screen, no page scroll: the card sits in the middle of a full-height stage (ark, 2026-12-13) */
+.maker {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.maker-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* the bunny peeks over the top edge of the card */
+.maker-bunny {
+  margin-bottom: -30px;
+  position: relative;
+  z-index: 2;
+  animation: bunny-in 0.5s ease-out both;
+}
+
+@keyframes bunny-in {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.maker-card {
+  width: 100%;
+  background: var(--surface);
+  border: 2px solid var(--hairline);
+  border-radius: var(--radius-big);
+  padding: 36px 28px 24px;
+  box-shadow: 0 10px 0 var(--bg-deep);
+}
+
+.maker-head {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.maker-title {
+  font-size: 34px;
+  color: var(--brand-text);
+}
+
+.maker-sub {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.maker-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.maker-alert {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--error-soft);
+  color: var(--error);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.maker-foot {
+  margin-top: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* shared field parts */
+.field {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.field-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-label {
+  display: block;
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.field-link {
+  position: relative;
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+/* a 44px tap area around the small link */
+.field-link::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+}
+
+.field-help {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.field-error {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* short phones: tighten so the whole card still fits without scrolling */
+@media (max-height: 760px) {
+  .maker-bunny {
+    width: 84px;
+    height: 84px;
+    margin-bottom: -26px;
+  }
+  .maker-card {
+    padding: 30px 22px 20px;
+  }
+  .maker-head {
+    margin-bottom: 14px;
+  }
+  .maker-title {
+    font-size: 30px;
+  }
+  .maker-form {
+    gap: 12px;
+  }
+  .maker-foot {
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 400px) {
+  .maker {
+    padding: 12px;
+  }
+  .maker-card {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+/* the result view fills the whole screen */
+.maker-result {
+  display: block;
+  padding: 0;
+  height: 100dvh;
+}

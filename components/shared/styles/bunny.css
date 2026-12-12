@@ -1,0 +1,52 @@
+.bunny {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.bunny-fill {
+  fill: var(--bunny);
+  stroke: var(--bunny-line);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.bunny-inner {
+  fill: var(--decor-soft);
+}
+
+.bunny-bow {
+  fill: var(--brand);
+  stroke: var(--bunny-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.bunny-bow-knot {
+  fill: var(--brand);
+  stroke: var(--bunny-line);
+  stroke-width: 2;
+}
+
+.bunny-eye {
+  fill: var(--bunny-line);
+}
+
+.bunny-cheek {
+  fill: #ffa3cc;
+  opacity: 0.8;
+}
+
+.bunny-nose {
+  fill: var(--brand);
+  stroke: var(--brand);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.bunny-mouth {
+  fill: none;
+  stroke: var(--bunny-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}

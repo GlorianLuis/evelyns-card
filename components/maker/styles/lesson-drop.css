@@ -1,0 +1,63 @@
+.drop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 14px 16px;
+  border: 2px dashed var(--decor);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.drop:hover,
+.drop.is-over {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+
+.drop.has-file {
+  border-style: solid;
+  border-color: var(--brand);
+}
+
+.drop.has-error {
+  border-color: var(--error);
+}
+
+.drop:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* the real input stays usable by keyboard and screen readers but is invisible */
+.drop-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.drop-icon {
+  flex: none;
+  color: var(--brand-text);
+}
+
+.drop-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.drop-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drop-meta {
+  font-size: 13px;
+  color: var(--text-muted);
+}

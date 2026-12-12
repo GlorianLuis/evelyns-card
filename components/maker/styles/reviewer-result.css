@@ -1,0 +1,110 @@
+.result {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 2px solid var(--hairline);
+}
+
+.result-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.result-name p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.result-notes {
+  padding: 10px 16px;
+  background: var(--brand-soft);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.result-warn {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.result-bar .button {
+  white-space: nowrap;
+}
+
+.label-short {
+  display: none;
+}
+
+/* the reviewer sits like a sheet of paper on the pink desk, about a4 width (ark, 2026-12-13) */
+.result-desk {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  padding: 20px 16px 0;
+  background: var(--bg);
+}
+
+/* the reviewer itself scrolls inside the frame; the page around it doesn't */
+.result-frame {
+  width: 100%;
+  max-width: 840px;
+  height: 100%;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--hairline);
+}
+
+/* phones: name on top, then the actions in one row; the sheet goes edge to edge */
+@media (max-width: 640px) {
+  .result-desk {
+    padding: 0;
+  }
+  .result-frame {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .label-long {
+    display: none;
+  }
+  .label-short {
+    display: inline;
+  }
+  .result-bar {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+  .result-name {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .result-back {
+    padding: 0 8px;
+  }
+  .result-actions {
+    flex-basis: 100%;
+  }
+  .result-actions .button {
+    flex: 1;
+  }
+}

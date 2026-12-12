@@ -1,0 +1,53 @@
+.making {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 8px 0 0;
+}
+
+/* one small sliding layer, transform only, shown only while she waits for it (ark, 2026-12-13) */
+.making-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.making-bar span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  animation: making-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes making-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.making-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  color: var(--brand-text);
+}
+
+.making-text {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.making-tip {
+  font-size: 14px;
+  font-weight: 600;
+}

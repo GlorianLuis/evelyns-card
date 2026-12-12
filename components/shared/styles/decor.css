@@ -1,0 +1,53 @@
+.decor {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 12% 18%, var(--bg-deep) 0 120px, transparent 121px),
+    radial-gradient(circle at 88% 82%, var(--bg-deep) 0 160px, transparent 161px),
+    radial-gradient(var(--decor-soft) 1.6px, transparent 1.8px) 0 0 / 28px 28px;
+}
+
+.decor-item {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+}
+
+.decor-heart {
+  fill: var(--decor);
+}
+
+.decor-berry {
+  fill: var(--berry);
+}
+
+.decor-leaf {
+  fill: var(--leaf);
+}
+
+.decor-seed {
+  fill: var(--cream);
+}
+
+.d1 { top: 8%; left: 7%; width: 34px; transform: rotate(-14deg); }
+.d2 { top: 14%; right: 9%; width: 52px; height: 52px; transform: rotate(12deg); }
+.d3 { top: 46%; left: 4%; width: 26px; transform: rotate(10deg); }
+.d4 { bottom: 12%; left: 12%; width: 46px; height: 46px; transform: rotate(-8deg); }
+.d5 { bottom: 20%; right: 6%; width: 44px; height: 44px; transform: rotate(-16deg); }
+.d6 { top: 36%; right: 14%; width: 22px; }
+.d7 { top: 70%; left: 22%; width: 30px; height: 30px; transform: rotate(18deg); }
+.d8 { top: 6%; left: 44%; width: 20px; transform: rotate(8deg); }
+
+/* phones keep only a few, tucked in the corners, so the form stays clear */
+@media (max-width: 640px) {
+  .d3, .d6, .d7, .d8 {
+    display: none;
+  }
+  .d1 { top: 2%; left: 3%; width: 24px; }
+  .d2 { top: 2%; right: 3%; width: 32px; height: 32px; }
+  .d4 { bottom: 1%; left: 4%; width: 26px; height: 26px; }
+  .d5 { bottom: 1%; right: 4%; width: 28px; height: 28px; }
+}
