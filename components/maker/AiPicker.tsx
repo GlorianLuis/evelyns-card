@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { PROVIDERS } from "@/lib/ai/providers";
-import type { ModelOption, Provider, ProviderId } from "@/lib/ai/types";
+import { AUTO_MODEL, type ModelOption, type Provider, type ProviderId } from "@/lib/ai/types";
 import type { KeyState } from "./ReviewerMaker";
 import "./styles/ai-picker.css";
 
@@ -24,6 +24,7 @@ export default function AiPicker(props: Props) {
   const { provider, providerId, onProvider, apiKey, onKey, keyState, keyError, models, modelId, onModel } = props;
   const [showKey, setShowKey] = useState(false);
   const showError = keyState === "bad" && keyError;
+  const autoPick = provider.rankForReviewer(models)[0];
 
   return (
     <>
@@ -85,6 +86,7 @@ export default function AiPicker(props: Props) {
             Model
           </label>
           <select id="model" className="model-select" value={modelId} onChange={(event) => onModel(event.target.value)}>
+            <option value={AUTO_MODEL}>Auto · best for reviewers{autoPick ? ` (${autoPick.label})` : ""}</option>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}

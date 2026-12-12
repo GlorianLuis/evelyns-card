@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Bunny from "@/components/shared/Bunny";
 import Decor from "@/components/shared/Decor";
-import LessonDrop from "./LessonDrop";
+import ThemeSwitch from "@/components/shared/ThemeSwitch";
+import LessonDrop, { type MakeMode } from "./LessonDrop";
 import AiPicker from "./AiPicker";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
 import { getProvider } from "@/lib/ai/providers";
-import { FriendlyError, type ModelOption, type ProviderId } from "@/lib/ai/types";
-import { cleanReviewerHtml, looksComplete, type CleanReviewer } from "@/lib/reviewer/clean-html";
+import { runReviewer } from "@/lib/ai/run";
+import { AUTO_MODEL, FriendlyError, type LessonPdf, type ModelOption, type ProviderId } from "@/lib/ai/types";
+import { cleanReviewerHtml, looksComplete } from "@/lib/reviewer/clean-html";
+import { reviewerTitle, type ReviewerOutcome } from "@/lib/reviewer/outcome";
 import { loadSettings, saveSettings } from "@/lib/storage/settings";
 import "@/components/shared/styles/button.css";
 import "./styles/maker.css";
@@ -18,33 +21,42 @@ export type KeyState = "empty" | "checking" | "ok" | "bad";
 
 type Stage = "form" | "making" | "done";
 
-const MAX_BYTES = 15 * 1024 * 1024;
+const MAX_FILE = 15 * 1024 * 1024;
+const MAX_COMBINED = 15 * 1024 * 1024;
+const MAX_FILES = 10;
+// how many models auto mode tries before giving up
+const AUTO_TRIES = 3;
 
 function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new FriendlyError("Couldn't open that file. Try choosing it again."));
+    reader.onerror = () => reject(new FriendlyError(`Couldn't open "${file.name}". Try choosing it again.`));
     reader.readAsDataURL(file);
   });
 }
 
+function friendlyMessage(error: unknown) {
+  return error instanceof FriendlyError ? error.message : "Something went wrong while making the reviewer. Try again.";
+}
+
 export default function ReviewerMaker() {
   const [stage, setStage] = useState<Stage>("form");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
+  const [mode, setMode] = useState<MakeMode>("each");
 
   const [providerId, setProviderId] = useState<ProviderId>("gemini");
   const [keys, setKeys] = useState<Partial<Record<ProviderId, string>>>({});
   const [savedModels, setSavedModels] = useState<Partial<Record<ProviderId, string>>>({});
   const [models, setModels] = useState<ModelOption[]>([]);
-  const [modelId, setModelId] = useState("");
+  const [modelId, setModelId] = useState(AUTO_MODEL);
   const [keyState, setKeyState] = useState<KeyState>("empty");
   const [keyError, setKeyError] = useState("");
 
-  const [words, setWords] = useState(0);
+  const [progress, setProgress] = useState({ words: 0, step: 1, steps: 1, lessonName: "", modelLabel: "" });
   const [makeError, setMakeError] = useState("");
-  const [result, setResult] = useState<(CleanReviewer & { fileName: string; truncated: boolean }) | null>(null);
+  const [outcomes, setOutcomes] = useState<ReviewerOutcome[]>([]);
 
   const abortRef = useRef<AbortController | null>(null);
   const loadedRef = useRef(false);
@@ -56,6 +68,7 @@ export default function ReviewerMaker() {
     const saved = loadSettings();
     /* eslint-disable react-hooks/set-state-in-effect -- reading localStorage has to wait for the browser */
     if (saved.provider) setProviderId(saved.provider);
+    if (saved.mode) setMode(saved.mode);
     setKeys(saved.keys ?? {});
     setSavedModels(saved.models ?? {});
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -63,8 +76,8 @@ export default function ReviewerMaker() {
   }, []);
 
   useEffect(() => {
-    if (loadedRef.current) saveSettings({ provider: providerId, keys, models: savedModels });
-  }, [providerId, keys, savedModels]);
+    if (loadedRef.current) saveSettings({ provider: providerId, keys, models: savedModels, mode });
+  }, [providerId, keys, savedModels, mode]);
 
   // check the key by listing the models it can use, a moment after typing stops
   useEffect(() => {
@@ -83,8 +96,8 @@ export default function ReviewerMaker() {
         if (controller.signal.aborted) return;
         if (!list.length) throw new FriendlyError("This key works, but it can't use any models that read PDFs.");
         setModels(list);
-        const remembered = list.find((m) => m.id === savedModels[providerId]);
-        setModelId((remembered ?? provider.pickDefault(list) ?? list[0]).id);
+        const remembered = savedModels[providerId];
+        setModelId(remembered && list.some((m) => m.id === remembered) ? remembered : AUTO_MODEL);
         setKeyState("ok");
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -101,21 +114,27 @@ export default function ReviewerMaker() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey, providerId]);
 
-  const chooseFile = useCallback((picked: File | null) => {
+  function addFiles(picked: File[]) {
     setMakeError("");
-    if (!picked) return;
-    const isPdf = picked.type === "application/pdf" || picked.name.toLowerCase().endsWith(".pdf");
-    if (!isPdf) {
-      setFileError("That isn't a PDF. Choose a lesson saved as PDF.");
-      return;
+    if (!picked.length) return;
+    const problems: string[] = [];
+    const next = [...files];
+    for (const file of picked) {
+      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+      if (!isPdf) problems.push(`"${file.name}" isn't a PDF.`);
+      else if (file.size > MAX_FILE) problems.push(`"${file.name}" is over 15 MB.`);
+      else if (next.some((f) => f.name === file.name && f.size === file.size)) continue;
+      else if (next.length >= MAX_FILES) problems.push(`Only ${MAX_FILES} lessons at a time.`);
+      else next.push(file);
     }
-    if (picked.size > MAX_BYTES) {
-      setFileError("That PDF is over 15 MB. Try splitting it into smaller parts.");
-      return;
-    }
+    setFiles(next);
+    setFileError([...new Set(problems)].join(" "));
+  }
+
+  function removeFile(index: number) {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
     setFileError("");
-    setFile(picked);
-  }, []);
+  }
 
   function chooseModel(id: string) {
     setModelId(id);
@@ -125,9 +144,14 @@ export default function ReviewerMaker() {
   async function make() {
     setMakeError("");
     // say what's missing and take them there, instead of a disabled button
-    if (!file) {
-      setFileError("Choose a lesson PDF first.");
+    if (!files.length) {
+      setFileError("Choose at least one lesson PDF first.");
       document.getElementById("lesson-input")?.focus();
+      return;
+    }
+    const combined = mode === "combined" && files.length > 1;
+    if (combined && files.reduce((sum, f) => sum + f.size, 0) > MAX_COMBINED) {
+      setFileError("Together these PDFs are over 15 MB. Choose One Each, or remove a lesson.");
       return;
     }
     if (keyState !== "ok") {
@@ -136,42 +160,65 @@ export default function ReviewerMaker() {
       document.getElementById("api-key")?.focus();
       return;
     }
-    const model = models.find((m) => m.id === modelId);
-    if (!model) return;
+
+    const chosen = models.find((m) => m.id === modelId);
+    const candidates = chosen ? [chosen] : provider.rankForReviewer(models).slice(0, AUTO_TRIES);
+    const jobs = combined ? [files] : files.map((f) => [f]);
 
     const controller = new AbortController();
     abortRef.current = controller;
-    setWords(0);
     setStage("making");
+    const done: ReviewerOutcome[] = [];
 
-    try {
-      const pdfBase64 = await readBase64(file);
-      let count = 0;
-      const raw = await provider.generate({
-        apiKey: apiKey.trim(),
-        model,
-        pdfBase64,
-        fileName: file.name,
-        signal: controller.signal,
-        onText: (chunk) => {
-          count += chunk.split(/\s+/).filter(Boolean).length;
-          setWords(count);
-        },
-      });
-      if (!/<html|<body|<h1|<table/i.test(raw)) {
-        throw new FriendlyError("The AI didn't send back a reviewer. Try again, or pick another model.");
+    for (const [index, job] of jobs.entries()) {
+      if (controller.signal.aborted) break;
+      const names = job.map((f) => f.name);
+      const title = reviewerTitle(names);
+      let words = 0;
+      setProgress({ words: 0, step: index + 1, steps: jobs.length, lessonName: combined ? `${names.length} lessons` : names[0], modelLabel: candidates[0]?.label ?? "" });
+
+      try {
+        const pdfs: LessonPdf[] = await Promise.all(job.map(async (f) => ({ name: f.name, base64: await readBase64(f) })));
+        const { raw, model } = await runReviewer({
+          provider,
+          apiKey: apiKey.trim(),
+          candidates,
+          pdfs,
+          signal: controller.signal,
+          onModel: (m) => {
+            words = 0;
+            setProgress((p) => ({ ...p, words: 0, modelLabel: m.label }));
+          },
+          onText: (chunk) => {
+            words += chunk.split(/\s+/).filter(Boolean).length;
+            setProgress((p) => ({ ...p, words }));
+          },
+        });
+        if (!/<html|<body|<h1|<table/i.test(raw)) {
+          throw new FriendlyError("The AI didn't send back a reviewer. Try again, or pick another model.");
+        }
+        done.push({ ok: true, title, ...cleanReviewerHtml(raw), truncated: !looksComplete(raw), modelLabel: model.label });
+      } catch (error) {
+        if (controller.signal.aborted) break;
+        // with one reviewer, go back to the form; with several, keep going and show this one as failed
+        if (jobs.length === 1) {
+          setMakeError(friendlyMessage(error));
+          setStage("form");
+          abortRef.current = null;
+          return;
+        }
+        done.push({ ok: false, title, error: friendlyMessage(error) });
       }
-      setResult({ ...cleanReviewerHtml(raw), fileName: file.name, truncated: !looksComplete(raw) });
+    }
+
+    abortRef.current = null;
+    // stopping keeps the reviewers that were already finished
+    if (done.some((o) => o.ok)) {
+      setOutcomes(done);
       setStage("done");
-    } catch (error) {
-      if (controller.signal.aborted) {
-        setStage("form");
-        return;
-      }
-      setMakeError(error instanceof FriendlyError ? error.message : "Something went wrong while making the reviewer. Try again.");
+    } else {
+      if (!controller.signal.aborted && done[0] && !done[0].ok) setMakeError(done[0].error);
       setStage("form");
-    } finally {
-      abortRef.current = null;
     }
   }
 
@@ -180,15 +227,15 @@ export default function ReviewerMaker() {
   }
 
   function startOver() {
-    setResult(null);
-    setFile(null);
+    setOutcomes([]);
+    setFiles([]);
     setStage("form");
   }
 
-  if (stage === "done" && result) {
+  if (stage === "done" && outcomes.length) {
     return (
       <main className="maker maker-result">
-        <ReviewerResult result={result} onNew={startOver} />
+        <ReviewerResult outcomes={outcomes} onNew={startOver} />
       </main>
     );
   }
@@ -196,6 +243,7 @@ export default function ReviewerMaker() {
   return (
     <main className="maker">
       <Decor />
+      <ThemeSwitch className="maker-theme" />
       <div className="maker-stage">
         <Bunny className="maker-bunny" size={104} />
         <section className="maker-card" aria-labelledby="maker-title">
@@ -203,11 +251,11 @@ export default function ReviewerMaker() {
             <h1 id="maker-title" className="maker-title">
               Evelyn&rsquo;s Card
             </h1>
-            <p className="maker-sub">Turn a lesson PDF into a reviewer.</p>
+            <p className="maker-sub">Turn lesson PDFs into reviewers.</p>
           </header>
 
           {stage === "making" ? (
-            <MakingProgress words={words} providerName={provider.name} fileName={file?.name ?? ""} onCancel={cancel} />
+            <MakingProgress {...progress} onCancel={cancel} />
           ) : (
             <div className="maker-form">
               {makeError && (
@@ -215,7 +263,7 @@ export default function ReviewerMaker() {
                   {makeError}
                 </p>
               )}
-              <LessonDrop file={file} error={fileError} onFile={chooseFile} />
+              <LessonDrop files={files} error={fileError} mode={mode} onAdd={addFiles} onRemove={removeFile} onMode={setMode} />
               <AiPicker
                 provider={provider}
                 providerId={providerId}
@@ -232,7 +280,7 @@ export default function ReviewerMaker() {
                 onModel={chooseModel}
               />
               <button type="button" className="button button-primary button-wide" onClick={make}>
-                Make My Reviewer
+                {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
               </button>
             </div>
           )}

@@ -7,6 +7,7 @@ export type SavedSettings = {
   provider?: ProviderId;
   keys?: Partial<Record<ProviderId, string>>;
   models?: Partial<Record<ProviderId, string>>;
+  mode?: "each" | "combined";
 };
 
 export function loadSettings(): SavedSettings {

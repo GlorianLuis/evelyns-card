@@ -47,6 +47,17 @@
   overflow-wrap: anywhere;
 }
 
+.making-step {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.making-model {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .making-tip {
   font-size: 14px;
   font-weight: 600;

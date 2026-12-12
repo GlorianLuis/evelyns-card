@@ -61,3 +61,150 @@
   font-size: 13px;
   color: var(--text-muted);
 }
+
+/* chosen lessons: a short list that scrolls inside itself, so the card never grows past the screen (ark, 2026-12-13) */
+.lessons-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.lessons-head .field-label {
+  margin: 0;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 2px solid var(--hairline);
+}
+
+.mode-option {
+  position: relative;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* 44px tap area around the small chips */
+.mode-option::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+}
+
+.mode-option.is-on {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.lessons {
+  border: 2px solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.lessons.is-over {
+  background: var(--brand-soft);
+}
+
+.lessons.has-error {
+  border-color: var(--error);
+}
+
+.lessons-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.lesson-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-left: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.lesson-icon {
+  flex: none;
+  color: var(--brand-text);
+}
+
+.lesson-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-size {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.lesson-remove {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.lesson-remove:hover {
+  color: var(--error);
+}
+
+.lessons-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--brand-text);
+  cursor: pointer;
+}
+
+.lessons-add:hover {
+  background: var(--brand-soft);
+}
+
+.lessons-add:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+@media (max-height: 760px) {
+  .lessons-list {
+    max-height: 88px;
+  }
+}

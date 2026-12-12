@@ -34,33 +34,32 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #2a0b1d;
-    --bg-deep: #220817;
-    --surface: #3a1129;
-    --surface-soft: #45152f;
-    --text: #ffd1e6;
-    --text-muted: #e0a8c4;
-    --hairline: #5a2442;
-    --brand: #ff7ab8;
-    --brand-hover: #ff9cc9;
-    --brand-text: #ff9cc9;
-    --brand-soft: #5a1d3d;
-    --on-brand: #3a0a24;
-    --decor: #8f2d63;
-    --decor-soft: #6b2149;
-    --cream: #4d2236;
-    --berry: #ff6b85;
-    --leaf: #69c995;
-    --bunny: #fff4f9;
-    --bunny-line: #3a0a24;
-    --success: #69db7c;
-    --error: #ff8787;
-    --error-soft: #4a1520;
-    --focus: #ff9cc9;
-    color-scheme: dark;
-  }
+/* dark is set by the switch, or follows the device until she picks one (ark, 2026-12-13) */
+:root[data-theme="dark"] {
+  --bg: #2a0b1d;
+  --bg-deep: #220817;
+  --surface: #3a1129;
+  --surface-soft: #45152f;
+  --text: #ffd1e6;
+  --text-muted: #e0a8c4;
+  --hairline: #5a2442;
+  --brand: #ff7ab8;
+  --brand-hover: #ff9cc9;
+  --brand-text: #ff9cc9;
+  --brand-soft: #5a1d3d;
+  --on-brand: #3a0a24;
+  --decor: #8f2d63;
+  --decor-soft: #6b2149;
+  --cream: #4d2236;
+  --berry: #ff6b85;
+  --leaf: #69c995;
+  --bunny: #fff4f9;
+  --bunny-line: #3a0a24;
+  --success: #69db7c;
+  --error: #ff8787;
+  --error-soft: #4a1520;
+  --focus: #ff9cc9;
+  color-scheme: dark;
 }
 
 *,

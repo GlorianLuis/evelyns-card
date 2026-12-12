@@ -37,6 +37,11 @@ If the source contains practice or quiz questions, add a Practice Questions sect
   .cols { columns: 2; column-gap: 6mm; }  small tables and boxes use 7.2–7.8pt.
 - Before you finish, check: every section of the source outline is present, the numbers match the source, and nothing would overflow an A4 page width.`;
 
-export function reviewerUserPrompt(fileName: string): string {
-  return `Here is the lesson: "${fileName}". Make the complete reviewer for it, following your instructions. Reply with only the HTML document.`;
+export function reviewerUserPrompt(fileNames: string[]): string {
+  if (fileNames.length === 1) {
+    return `Here is the lesson: "${fileNames[0]}". Make the complete reviewer for it, following your instructions. Reply with only the HTML document.`;
+  }
+  // several lessons in one reviewer: one part per lesson, in order, then one shared cheat sheet (ark, 2026-12-13)
+  const list = fileNames.map((name, i) => `${i + 1}. "${name}"`).join("\n");
+  return `Here are ${fileNames.length} lessons, in this order:\n${list}\n\nMake ONE combined reviewer that covers every lesson completely, following your instructions. Give each lesson its own titled part (with its own outcomes box), in the order above. End with one MUST-MEMORIZE numbers section for all lessons together, then Practice Questions if any lesson has them. Reply with only the HTML document.`;
 }

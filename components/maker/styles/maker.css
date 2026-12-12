@@ -18,6 +18,14 @@
   align-items: center;
 }
 
+/* the light/dark switch sits in the top corner, clear of the card */
+.maker-theme {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+}
+
 /* the bunny peeks over the top edge of the card */
 .maker-bunny {
   margin-bottom: -30px;
@@ -152,6 +160,32 @@
   }
   .maker-foot {
     margin-top: 12px;
+  }
+}
+
+/* very short screens (small phones): drop the extras so the form still fits (ark, 2026-12-13) */
+@media (max-height: 700px) {
+  .maker-bunny {
+    width: 72px;
+    height: 72px;
+    margin-bottom: -22px;
+  }
+  .maker-card {
+    padding-top: 26px;
+  }
+  .maker-head {
+    margin-bottom: 10px;
+  }
+  .maker-title {
+    font-size: 28px;
+  }
+  .maker-foot,
+  .ai-switch .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

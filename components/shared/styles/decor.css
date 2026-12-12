@@ -47,7 +47,7 @@
     display: none;
   }
   .d1 { top: 2%; left: 3%; width: 24px; }
-  .d2 { top: 2%; right: 3%; width: 32px; height: 32px; }
+  .d2 { top: 2%; right: auto; left: 16%; width: 28px; height: 28px; }
   .d4 { bottom: 1%; left: 4%; width: 26px; height: 26px; }
   .d5 { bottom: 1%; right: 4%; width: 28px; height: 28px; }
 }

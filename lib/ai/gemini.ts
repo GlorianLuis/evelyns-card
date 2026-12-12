@@ -16,9 +16,11 @@ const SKIP = /embedding|aqa|tts|image|live|audio|vision|learnlm|gemma|robotics|c
 
 function friendly(status: number, message: string): FriendlyError {
   if (status === 400 && /api key/i.test(message)) return new FriendlyError("Gemini didn't accept that API key. Check it and try again.");
-  if (status === 401 || status === 403) return new FriendlyError("Gemini didn't accept that API key. Check it and try again.");
-  if (status === 429) return new FriendlyError("You've hit Gemini's free limit for now. Wait a minute, or try a Flash model.");
+  if (status === 401) return new FriendlyError("Gemini didn't accept that API key. Check it and try again.");
+  if (status === 403 || status === 404) return new FriendlyError("This key can't use that Gemini model. Pick another model.", true);
+  if (status === 429) return new FriendlyError("You've hit Gemini's free limit for now. Wait a minute, or try a Flash model.", true);
   if (status === 400) return new FriendlyError("Gemini couldn't read this PDF. Try a smaller file or fewer pages.");
+  if (status >= 500) return new FriendlyError("Gemini is overloaded right now. Try again in a moment.", true);
   return new FriendlyError("Gemini had a problem. Try again in a moment.");
 }
 
@@ -26,6 +28,10 @@ function version(id: string): number {
   const match = id.match(/gemini-(\d+(?:\.\d+)?)/);
   return match ? parseFloat(match[1]) : 0;
 }
+
+const stable = (m: ModelOption) => !/preview|exp/i.test(m.id);
+const pro = (m: ModelOption) => /pro/i.test(m.id);
+const flash = (m: ModelOption) => /flash/i.test(m.id) && !/lite/i.test(m.id);
 
 export const gemini: Provider = {
   id: "gemini",
@@ -46,14 +52,22 @@ export const gemini: Provider = {
       .sort((a, b) => version(b.id) - version(a.id));
   },
 
-  // flash is fast and has the most generous free tier; stable before preview (ark, 2026-12-13)
-  pickDefault(models) {
-    const stable = (m: ModelOption) => !/preview|exp/i.test(m.id);
-    const flash = (m: ModelOption) => /flash/i.test(m.id) && !/lite/i.test(m.id);
-    return models.find((m) => flash(m) && stable(m)) ?? models.find(flash) ?? models.find(stable) ?? models[0];
+  // pro writes the most complete reviewers; flash is next and has the friendlier free limits,
+  // so auto falls back to it when pro is busy or over the free quota (ark, 2026-12-13)
+  rankForReviewer(models) {
+    const groups = [
+      models.filter((m) => pro(m) && stable(m)),
+      models.filter((m) => flash(m) && stable(m)),
+      models.filter((m) => pro(m) && !stable(m)),
+      models.filter((m) => flash(m) && !stable(m)),
+      models,
+    ];
+    const ranked: ModelOption[] = [];
+    for (const group of groups) for (const m of group) if (!ranked.includes(m)) ranked.push(m);
+    return ranked;
   },
 
-  async generate({ apiKey, model, pdfBase64, fileName, onText, signal }) {
+  async generate({ apiKey, model, pdfs, onText, signal }) {
     const response = await fetch(`${BASE}/${model.id}:streamGenerateContent?alt=sse`, {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
@@ -63,7 +77,10 @@ export const gemini: Provider = {
         contents: [
           {
             role: "user",
-            parts: [{ inline_data: { mime_type: "application/pdf", data: pdfBase64 } }, { text: reviewerUserPrompt(fileName) }],
+            parts: [
+              ...pdfs.map((pdf) => ({ inline_data: { mime_type: "application/pdf", data: pdf.base64 } })),
+              { text: reviewerUserPrompt(pdfs.map((pdf) => pdf.name)) },
+            ],
           },
         ],
         generationConfig: { maxOutputTokens: Math.min(model.maxOutput ?? 65536, 65536) },

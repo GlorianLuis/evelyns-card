@@ -10,12 +10,14 @@ const SKIP = /audio|realtime|tts|transcribe|image|search|embedding|instruct|code
 
 function friendly(status: number): FriendlyError {
   if (status === 401) return new FriendlyError("OpenAI didn't accept that API key. Check it and try again.");
-  if (status === 403 || status === 404) return new FriendlyError("This key can't use that OpenAI model. Pick another model.");
-  if (status === 429) return new FriendlyError("OpenAI is busy, or your account is out of credit. Wait a minute or check your billing.");
+  if (status === 403 || status === 404) return new FriendlyError("This key can't use that OpenAI model. Pick another model.", true);
+  if (status === 429) return new FriendlyError("OpenAI is busy, or your account is out of credit. Wait a minute or check your billing.", true);
   if (status === 400) return new FriendlyError("OpenAI couldn't read this PDF. Try a smaller file or fewer pages.");
+  if (status >= 500) return new FriendlyError("OpenAI is overloaded right now. Try again in a moment.", true);
   return new FriendlyError("OpenAI had a problem. Try again in a moment.");
 }
 
+// newest full gpt first, then its mini, dated snapshots last
 function rank(id: string): number {
   const match = id.match(/^gpt-(\d+(?:\.\d+)?)/);
   const base = match ? parseFloat(match[1]) * 10 : 0;
@@ -44,11 +46,13 @@ export const openai: Provider = {
       .map((id): ModelOption => ({ id, label: id }));
   },
 
-  pickDefault(models) {
-    return models.find((m) => m.id.startsWith("gpt-") && !/mini|\d{4}-\d{2}-\d{2}/.test(m.id)) ?? models[0];
+  rankForReviewer(models) {
+    const gpt = models.filter((m) => m.id.startsWith("gpt-"));
+    const rest = models.filter((m) => !m.id.startsWith("gpt-"));
+    return [...gpt, ...rest];
   },
 
-  async generate({ apiKey, model, pdfBase64, fileName, onText, signal }) {
+  async generate({ apiKey, model, pdfs, onText, signal }) {
     const response = await fetch(`${BASE}/responses`, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
@@ -62,8 +66,8 @@ export const openai: Provider = {
           {
             role: "user",
             content: [
-              { type: "input_file", filename: fileName, file_data: `data:application/pdf;base64,${pdfBase64}` },
-              { type: "input_text", text: reviewerUserPrompt(fileName) },
+              ...pdfs.map((pdf) => ({ type: "input_file", filename: pdf.name, file_data: `data:application/pdf;base64,${pdf.base64}` })),
+              { type: "input_text", text: reviewerUserPrompt(pdfs.map((pdf) => pdf.name)) },
             ],
           },
         ],
@@ -80,7 +84,7 @@ export const openai: Provider = {
         text += event.delta;
         onText(event.delta);
       } else if (event.type === "response.failed" || event.type === "error") {
-        throw new FriendlyError("OpenAI stopped partway through. Try again in a moment.");
+        throw new FriendlyError("OpenAI stopped partway through. Try again in a moment.", !text);
       }
     }
     return text;

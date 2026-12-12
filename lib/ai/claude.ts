@@ -12,17 +12,24 @@ const FALLBACK_MODELS = /^claude-(fable-5|mythos-5|opus-5|sonnet-5-5)/;
 
 function friendly(error: unknown): Error {
   if (error instanceof Anthropic.AuthenticationError) return new FriendlyError("Claude didn't accept that API key. Check it and try again.");
-  if (error instanceof Anthropic.PermissionDeniedError) return new FriendlyError("This key can't use that Claude model. Pick another model.");
-  if (error instanceof Anthropic.RateLimitError) return new FriendlyError("Claude is busy or your account hit its limit. Wait a minute and try again.");
+  if (error instanceof Anthropic.PermissionDeniedError || error instanceof Anthropic.NotFoundError) {
+    return new FriendlyError("This key can't use that Claude model. Pick another model.", true);
+  }
+  if (error instanceof Anthropic.RateLimitError) return new FriendlyError("Claude is busy or your account hit its limit. Wait a minute and try again.", true);
   if (error instanceof Anthropic.BadRequestError) {
     const message = error.message.toLowerCase();
     if (message.includes("credit")) return new FriendlyError("Your Anthropic account is out of credits. Add some in the Anthropic Console.");
     return new FriendlyError("Claude couldn't read this PDF. Try a smaller file or fewer pages.");
   }
+  if (error instanceof Anthropic.InternalServerError) return new FriendlyError("Claude is overloaded right now. Try again in a moment.", true);
   if (error instanceof Anthropic.APIConnectionError) return new FriendlyError("Couldn't reach Claude. Check your internet connection.");
   if (error instanceof Anthropic.APIError) return new FriendlyError("Claude had a problem. Try again in a moment.");
   return error instanceof Error ? error : new Error(String(error));
 }
+
+// opus 5.5 first: strongest at long, faithful, structured writing at a fair price.
+// fable is left out of auto on purpose: it costs twice as much (ark, 2026-12-13)
+const CLAUDE_ORDER = [/^claude-opus-5-5/, /^claude-opus-5/, /^claude-sonnet-5-5/, /^claude-opus-4-8/, /^claude-sonnet-5/, /^claude-opus/, /^claude-sonnet/];
 
 export const claude: Provider = {
   id: "claude",
@@ -44,11 +51,15 @@ export const claude: Provider = {
     }
   },
 
-  pickDefault(models) {
-    return models.find((m) => m.id === "claude-opus-5-5") ?? models.find((m) => m.id.includes("opus")) ?? models[0];
+  rankForReviewer(models) {
+    const ranked: ModelOption[] = [];
+    for (const pattern of CLAUDE_ORDER) {
+      for (const model of models) if (pattern.test(model.id) && !ranked.includes(model)) ranked.push(model);
+    }
+    return ranked.length ? ranked : models;
   },
 
-  async generate({ apiKey, model, pdfBase64, fileName, onText, signal }) {
+  async generate({ apiKey, model, pdfs, onText, signal }) {
     try {
       const useFallbacks = FALLBACK_MODELS.test(model.id);
       const stream = client(apiKey).beta.messages.stream(
@@ -62,8 +73,12 @@ export const claude: Provider = {
             {
               role: "user",
               content: [
-                { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdfBase64 } },
-                { type: "text", text: reviewerUserPrompt(fileName) },
+                ...pdfs.map((pdf) => ({
+                  type: "document" as const,
+                  title: pdf.name,
+                  source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdf.base64 },
+                })),
+                { type: "text", text: reviewerUserPrompt(pdfs.map((pdf) => pdf.name)) },
               ],
             },
           ],
