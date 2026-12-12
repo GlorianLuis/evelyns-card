@@ -10,8 +10,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 16px;
-  background: var(--surface);
-  border-bottom: 2px solid var(--hairline);
+  background: var(--glass-sheen), var(--glass-solid);
+  border-bottom: 1.5px solid var(--glass-edge);
+  box-shadow: 0 4px 18px rgba(224, 18, 122, 0.08);
+  position: relative;
+  z-index: 1;
 }
 
 .result-name {
@@ -135,7 +138,7 @@
   display: flex;
   justify-content: center;
   padding: 20px 16px 0;
-  background: var(--bg);
+  background: transparent;
 }
 
 /* the reviewer itself scrolls inside the frame; the page around it doesn't */
@@ -170,7 +173,6 @@
   }
   .result-name {
     flex: 1;
-    justify-content: flex-end;
   }
   .result-back {
     padding: 0 8px;

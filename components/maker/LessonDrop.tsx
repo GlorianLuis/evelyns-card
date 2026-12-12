@@ -104,7 +104,7 @@ export default function LessonDrop({ files, error, mode, onAdd, onRemove, onMode
                   {file.name}
                 </span>
                 <span className="lesson-size">{size(file.size)}</span>
-                <button type="button" className="lesson-remove" onClick={() => onRemove(index)} aria-label={`Remove ${file.name}`}>
+                <button type="button" className="lesson-remove" data-sfx="remove" onClick={() => onRemove(index)} aria-label={`Remove ${file.name}`}>
                   <X size={18} />
                 </button>
               </li>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Bunny from "@/components/shared/Bunny";
+import Mascot, { type Mood } from "@/components/shared/Mascot";
 import Decor from "@/components/shared/Decor";
-import ThemeSwitch from "@/components/shared/ThemeSwitch";
+import Toggles from "@/components/shared/Toggles";
+import { play } from "@/lib/sound/sfx";
 import LessonDrop, { type MakeMode } from "./LessonDrop";
 import AiPicker from "./AiPicker";
 import MakingProgress from "./MakingProgress";
@@ -99,6 +100,7 @@ export default function ReviewerMaker() {
         const remembered = savedModels[providerId];
         setModelId(remembered && list.some((m) => m.id === remembered) ? remembered : AUTO_MODEL);
         setKeyState("ok");
+        play("key");
       } catch (error) {
         if (controller.signal.aborted) return;
         setModels([]);
@@ -127,6 +129,8 @@ export default function ReviewerMaker() {
       else if (next.length >= MAX_FILES) problems.push(`Only ${MAX_FILES} lessons at a time.`);
       else next.push(file);
     }
+    if (next.length > files.length) play("add");
+    if (problems.length) play("error");
     setFiles(next);
     setFileError([...new Set(problems)].join(" "));
   }
@@ -145,16 +149,19 @@ export default function ReviewerMaker() {
     setMakeError("");
     // say what's missing and take them there, instead of a disabled button
     if (!files.length) {
+      play("error");
       setFileError("Choose at least one lesson PDF first.");
       document.getElementById("lesson-input")?.focus();
       return;
     }
     const combined = mode === "combined" && files.length > 1;
     if (combined && files.reduce((sum, f) => sum + f.size, 0) > MAX_COMBINED) {
+      play("error");
       setFileError("Together these PDFs are over 15 MB. Choose One Each, or remove a lesson.");
       return;
     }
     if (keyState !== "ok") {
+      play("error");
       setKeyError(keyState === "checking" ? "Still checking your key. Try again in a second." : keyError || `Paste your ${provider.name} API key first.`);
       setKeyState(keyState === "checking" ? "checking" : "bad");
       document.getElementById("api-key")?.focus();
@@ -167,6 +174,7 @@ export default function ReviewerMaker() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    play("start");
     setStage("making");
     const done: ReviewerOutcome[] = [];
 
@@ -202,6 +210,7 @@ export default function ReviewerMaker() {
         if (controller.signal.aborted) break;
         // with one reviewer, go back to the form; with several, keep going and show this one as failed
         if (jobs.length === 1) {
+          play("error");
           setMakeError(friendlyMessage(error));
           setStage("form");
           abortRef.current = null;
@@ -214,10 +223,14 @@ export default function ReviewerMaker() {
     abortRef.current = null;
     // stopping keeps the reviewers that were already finished
     if (done.some((o) => o.ok)) {
+      play("success");
       setOutcomes(done);
       setStage("done");
     } else {
-      if (!controller.signal.aborted && done[0] && !done[0].ok) setMakeError(done[0].error);
+      if (!controller.signal.aborted && done[0] && !done[0].ok) {
+        play("error");
+        setMakeError(done[0].error);
+      }
       setStage("form");
     }
   }
@@ -232,6 +245,9 @@ export default function ReviewerMaker() {
     setStage("form");
   }
 
+  // her face follows what is happening
+  const mood: Mood = stage === "making" ? "sleepy" : makeError || fileError || keyState === "bad" ? "crying" : "happy";
+
   if (stage === "done" && outcomes.length) {
     return (
       <main className="maker maker-result">
@@ -243,9 +259,9 @@ export default function ReviewerMaker() {
   return (
     <main className="maker">
       <Decor />
-      <ThemeSwitch className="maker-theme" />
+      <Toggles className="maker-toggles" />
       <div className="maker-stage">
-        <Bunny className="maker-bunny" size={104} />
+        <Mascot className="maker-mascot" mood={mood} size={120} />
         <section className="maker-card" aria-labelledby="maker-title">
           <header className="maker-head">
             <h1 id="maker-title" className="maker-title">
@@ -279,7 +295,7 @@ export default function ReviewerMaker() {
                 modelId={modelId}
                 onModel={chooseModel}
               />
-              <button type="button" className="button button-primary button-wide" onClick={make}>
+              <button type="button" className="button button-primary button-wide" onClick={make} data-sfx="none">
                 {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
               </button>
             </div>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka, Nunito } from "next/font/google";
+import SoundEffects from "@/components/shared/SoundEffects";
 import { THEME_SCRIPT } from "@/lib/theme/theme";
 import "./globals.css";
 
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffe4f1" },
+    { media: "(prefers-color-scheme: light)", color: "#fff4f9" },
     { media: "(prefers-color-scheme: dark)", color: "#2a0b1d" },
   ],
 };
@@ -32,7 +33,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <SoundEffects />
+      </body>
     </html>
   );
 }

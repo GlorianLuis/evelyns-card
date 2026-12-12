@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ArrowLeft, Download, Printer } from "lucide-react";
-import Bunny from "@/components/shared/Bunny";
-import ThemeSwitch from "@/components/shared/ThemeSwitch";
+import Mascot from "@/components/shared/Mascot";
+import Toggles from "@/components/shared/Toggles";
 import type { ReviewerOutcome } from "@/lib/reviewer/outcome";
 import "./styles/reviewer-result.css";
 
@@ -45,11 +45,11 @@ export default function ReviewerResult({ outcomes, onNew }: Props) {
           <span className="label-short">New</span>
         </button>
         <div className="result-name">
-          <Bunny size={36} />
+          <Mascot size={40} />
           <p title={current.title}>{current.title}</p>
         </div>
+        <Toggles className="result-toggles" />
         <div className="result-actions">
-          <ThemeSwitch />
           <button type="button" className="button button-secondary button-small" onClick={downloadHtml} disabled={!current.ok}>
             <Download size={18} aria-hidden="true" />
             HTML
@@ -101,7 +101,7 @@ export default function ReviewerResult({ outcomes, onNew }: Props) {
           />
         ) : (
           <div className="result-failed" role="alert">
-            <Bunny size={72} />
+            <Mascot mood="crying" size={120} />
             <p className="result-failed-title">This one didn&rsquo;t work</p>
             <p>{current.error}</p>
           </div>
