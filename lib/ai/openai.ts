@@ -32,6 +32,7 @@ export const openai: Provider = {
   keyUrl: "https://platform.openai.com/api-keys",
   keyHint: "Get a key from the OpenAI dashboard",
   autoLabel: "lowest cost",
+  autoBadge: "Low cost",
 
   async listModels(apiKey, signal) {
     const response = await fetch(`${BASE}/models`, { headers: { authorization: `Bearer ${apiKey}` }, signal });

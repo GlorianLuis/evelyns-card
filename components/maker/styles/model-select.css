@@ -1,0 +1,130 @@
+/* the model dropdown, in the same glass-and-pink style as the key field (ark, 2026-12-13) */
+.mselect {
+  position: relative;
+}
+
+.mselect-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px 6px 14px;
+  border: 2px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mselect-button:hover,
+.mselect.is-open .mselect-button {
+  border-color: var(--brand);
+}
+
+.mselect.is-open .mselect-button {
+  border-radius: var(--radius) var(--radius) 8px 8px;
+}
+
+.mselect-value {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.mselect-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.mselect-hint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.mselect-chevron {
+  flex: none;
+  color: var(--brand-text);
+  transition: transform 0.2s ease;
+}
+
+.mselect.is-open .mselect-chevron {
+  transform: rotate(180deg);
+}
+
+/* opens in the flow under the field, so the settings panel grows instead of cutting it off */
+.mselect-list {
+  margin: 6px 0 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 232px;
+  overflow-y: auto;
+  border: 2px solid var(--brand);
+  border-radius: 8px 8px var(--radius) var(--radius);
+  /* solid, so nothing behind shows through the list */
+  background: linear-gradient(var(--surface), var(--surface)), var(--bg);
+  box-shadow: 0 10px 24px rgba(224, 18, 122, 0.16);
+  outline: none;
+  overscroll-behavior: contain;
+  animation: mselect-open 0.16s ease-out;
+}
+
+.mselect-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.mselect-option.is-active {
+  background: var(--brand-soft);
+}
+
+.mselect-option[aria-selected="true"] .mselect-label {
+  color: var(--brand-text);
+}
+
+.mselect-check {
+  flex: none;
+  color: var(--brand-text);
+  visibility: hidden;
+}
+
+.mselect-option[aria-selected="true"] .mselect-check {
+  visibility: visible;
+}
+
+.mselect-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mselect-option.is-active .mselect-badge {
+  background: var(--surface);
+}
+
+@keyframes mselect-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

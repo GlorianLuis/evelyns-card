@@ -113,21 +113,6 @@
   border-radius: var(--radius);
 }
 
-.model-select {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 2px solid var(--hairline);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 16px;
-}
-
-.model-select:focus {
-  border-color: var(--brand);
-}
 
 /* the short "which AI" row shown once a key works */
 .ai-summary {

@@ -39,6 +39,7 @@ export const claude: Provider = {
   keyUrl: "https://console.anthropic.com/settings/keys",
   keyHint: "Get a key from the Anthropic Console",
   autoLabel: "lowest cost",
+  autoBadge: "Low cost",
 
   async listModels(apiKey, signal) {
     try {

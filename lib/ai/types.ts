@@ -21,6 +21,8 @@ export type Provider = {
   keyHint: string;
   // what auto picks on this ai, shown in the model list
   autoLabel: string;
+  // the tag on models auto may use, in the model list
+  autoBadge: string;
   listModels: (apiKey: string, signal?: AbortSignal) => Promise<ModelOption[]>;
   // best first for writing a long, structured reviewer; auto mode tries them in this order
   rankForReviewer: (models: ModelOption[]) => ModelOption[];
@@ -38,11 +40,11 @@ export class FriendlyError extends Error {
   }
 }
 
-// the newest generation in a list, e.g. 3 for gemini 3.x; older generations are being shut down,
-// so they're dropped from the list (ark, 2026-12-13)
-export function newestGeneration<T>(items: T[], version: (item: T) => number): T[] {
+// keeps only the newest generations in a list (e.g. gemini 4 and 3 when 4 is out): older generations
+// are being shut down, so they're dropped (ark, 2026-12-13)
+export function newestGeneration<T>(items: T[], version: (item: T) => number, keep = 1): T[] {
   const newest = Math.max(0, ...items.map((item) => Math.floor(version(item))));
-  return newest ? items.filter((item) => Math.floor(version(item)) === newest) : items;
+  return newest ? items.filter((item) => Math.floor(version(item)) > newest - keep) : items;
 }
 
 export const AUTO_MODEL = "auto";

@@ -11,8 +11,8 @@ type GeminiModel = {
   supportedGenerationMethods?: string[];
 };
 
-// models that can't write a long text reviewer from a pdf
-const SKIP = /embedding|aqa|tts|image|live|audio|vision|learnlm|gemma|robotics|computer-use|veo|imagen|lyria/i;
+// models that can't write a long text reviewer from a pdf, plus argon, which google is retiring
+const SKIP = /embedding|aqa|tts|image|live|audio|vision|learnlm|gemma|robotics|computer-use|veo|imagen|lyria|argon/i;
 
 function friendly(status: number, message: string): FriendlyError {
   if (status === 400 && /api key/i.test(message)) return new FriendlyError("Gemini didn't accept that API key. Check it and try again.");
@@ -32,6 +32,8 @@ function version(id: string): number {
 const stable = (m: ModelOption) => !/preview|exp/i.test(m.id);
 const flash = (m: ModelOption) => /flash/i.test(m.id) && !/lite/i.test(m.id);
 const lite = (m: ModelOption) => /flash-lite/i.test(m.id);
+// gemini 4 hydrogen is the one gemini 4 model on the free tier; neon and carbon are paid only
+const hydrogen = (m: ModelOption) => /hydrogen/i.test(m.id);
 
 export const gemini: Provider = {
   id: "gemini",
@@ -41,6 +43,7 @@ export const gemini: Provider = {
   keyUrl: "https://aistudio.google.com/apikey",
   keyHint: "Get a free key from Google AI Studio",
   autoLabel: "free models only",
+  autoBadge: "Free",
 
   async listModels(apiKey, signal) {
     const response = await fetch(`${BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": apiKey }, signal });
@@ -50,18 +53,20 @@ export const gemini: Provider = {
       .filter((m) => m.name.includes("gemini") && !SKIP.test(m.name))
       .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
       .map((m) => ({ id: m.name, label: m.displayName ?? m.name.replace("models/", ""), maxOutput: m.outputTokenLimit }));
-    // gemini 2.5 shut down on 1 dec 2026; only the newest generation stays in the list
-    return newestGeneration(usable, (m) => version(m.id)).sort((a, b) => version(b.id) - version(a.id));
+    // gemini 2.5 shut down on 1 dec 2026; only the two newest generations stay in the list
+    return newestGeneration(usable, (m) => version(m.id), 2).sort((a, b) => version(b.id) - version(a.id));
   },
 
-  // auto only uses the free models: flash, then flash-lite (each has its own free quota).
-  // pro has no free tier on most keys, so it's only used when picked by hand (ark, 2026-12-13)
+  // auto only uses the free models: gemini 4 hydrogen, then the newest flash, then flash-lite
+  // (each has its own free quota). paid ones are only used when picked by hand (ark, 2026-12-13)
   rankForReviewer(models) {
     const groups = [
+      models.filter((m) => hydrogen(m) && stable(m)),
       models.filter((m) => flash(m) && stable(m)),
       models.filter((m) => lite(m) && stable(m)),
       models.filter((m) => flash(m) && !stable(m)),
       models.filter((m) => lite(m) && !stable(m)),
+      models.filter((m) => hydrogen(m) && !stable(m)),
     ];
     const ranked: ModelOption[] = [];
     for (const group of groups) for (const m of group) if (!ranked.includes(m)) ranked.push(m);

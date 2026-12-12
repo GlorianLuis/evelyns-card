@@ -5,9 +5,10 @@ import { Check, Eye, EyeOff, LoaderCircle, Settings2, Sparkles } from "lucide-re
 import { PROVIDERS } from "@/lib/ai/providers";
 import { AUTO_MODEL, type ModelOption, type Provider, type ProviderId } from "@/lib/ai/types";
 import type { KeyState } from "./ReviewerMaker";
+import ModelSelect from "./ModelSelect";
 import "./styles/ai-picker.css";
 
-type Props = {
+export type PickerProps = {
   provider: Provider;
   providerId: ProviderId;
   onProvider: (id: ProviderId) => void;
@@ -22,14 +23,16 @@ type Props = {
   idPrefix?: string;
 };
 
-export default function AiPicker(props: Props) {
+export default function AiPicker(props: PickerProps) {
   const { provider, providerId, onProvider, apiKey, onKey, keyState, keyError, models, modelId, onModel, idPrefix = "" } = props;
   const keyId = `${idPrefix}api-key`;
   const statusId = `${idPrefix}key-status`;
   const modelFieldId = `${idPrefix}model`;
   const [showKey, setShowKey] = useState(false);
   const showError = keyState === "bad" && keyError;
-  const autoPick = provider.rankForReviewer(models)[0];
+  const autoList = provider.rankForReviewer(models);
+  const autoPick = autoList[0];
+  const autoIds = new Set(autoList.map((m) => m.id));
 
   return (
     <>
@@ -90,17 +93,19 @@ export default function AiPicker(props: Props) {
           <label htmlFor={modelFieldId} className="field-label">
             Model
           </label>
-          <select id={modelFieldId} className="model-select" value={modelId} onChange={(event) => onModel(event.target.value)}>
-            <option value={AUTO_MODEL}>
-              Auto · {provider.autoLabel}
-              {autoPick ? ` (${autoPick.label})` : ""}
-            </option>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
+          <ModelSelect
+            id={modelFieldId}
+            value={modelId}
+            onChange={onModel}
+            options={[
+              {
+                value: AUTO_MODEL,
+                label: "Auto",
+                hint: autoPick ? `${provider.autoLabel} · starts with ${autoPick.label}` : `No ${provider.autoBadge.toLowerCase()} model found. Pick one below.`,
+              },
+              ...models.map((m) => ({ value: m.id, label: m.label, badge: autoIds.has(m.id) ? provider.autoBadge : undefined })),
+            ]}
+          />
         </div>
       )}
     </>

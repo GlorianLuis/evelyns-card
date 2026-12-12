@@ -7,7 +7,7 @@ import Decor from "@/components/shared/Decor";
 import Toggles from "@/components/shared/Toggles";
 import { play } from "@/lib/sound/sfx";
 import LessonDrop, { type MakeMode } from "./LessonDrop";
-import AiPicker, { AiSummary } from "./AiPicker";
+import AiPicker, { AiSummary, type PickerProps } from "./AiPicker";
 import AiSettings from "./AiSettings";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
@@ -60,6 +60,8 @@ export default function ReviewerMaker() {
   const [keyReady, setKeyReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // what the page showed when settings opened: it stays as is behind the panel until it closes (ark, 2026-12-13)
+  const [frozen, setFrozen] = useState<{ keyReady: boolean; pickerProps: PickerProps; mood: Mood } | null>(null);
 
   const [progress, setProgress] = useState({ words: 0, step: 1, steps: 1, lessonName: "", modelLabel: "", switchNote: "" });
   const [makeError, setMakeError] = useState("");
@@ -274,7 +276,7 @@ export default function ReviewerMaker() {
     setStage("form");
   }
 
-  const pickerProps = {
+  const pickerProps: PickerProps = {
     provider,
     providerId,
     onProvider: (id: ProviderId) => {
@@ -290,6 +292,20 @@ export default function ReviewerMaker() {
     modelId,
     onModel: chooseModel,
   };
+
+  function openSettings() {
+    setFrozen({ keyReady, pickerProps, mood });
+    setSettingsOpen(true);
+  }
+
+  function closeSettings() {
+    setSettingsOpen(false);
+    setFrozen(null);
+  }
+
+  // behind the open settings panel, the form keeps what it showed before
+  const formReady = frozen ? frozen.keyReady : keyReady;
+  const formPicker = frozen ? frozen.pickerProps : pickerProps;
 
   const backups = PROVIDERS.filter((p) => p.id !== providerId && keys[p.id]?.trim()).map((p) => p.name);
 
@@ -312,7 +328,7 @@ export default function ReviewerMaker() {
           <button
             type="button"
             className="toggle-chip"
-            onClick={() => setSettingsOpen(true)}
+            onClick={openSettings}
             aria-label="Settings"
             aria-haspopup="dialog"
           >
@@ -323,7 +339,7 @@ export default function ReviewerMaker() {
         )}
       </Toggles>
       <div className="maker-stage">
-        <Mascot className="maker-mascot" mood={mood} size={120} />
+        <Mascot className="maker-mascot" mood={frozen?.mood ?? mood} size={120} />
         <section className="maker-card" aria-labelledby="maker-title">
           <header className="maker-head">
             <h1 id="maker-title" className="maker-title">
@@ -343,10 +359,16 @@ export default function ReviewerMaker() {
               )}
               <LessonDrop files={files} error={fileError} mode={mode} onAdd={addFiles} onRemove={removeFile} onMode={setMode} />
               {loaded &&
-                (keyReady ? (
-                  <AiSummary provider={provider} keyState={keyState} models={models} modelId={modelId} onOpen={() => setSettingsOpen(true)} />
+                (formReady ? (
+                  <AiSummary
+                    provider={formPicker.provider}
+                    keyState={formPicker.keyState}
+                    models={formPicker.models}
+                    modelId={formPicker.modelId}
+                    onOpen={openSettings}
+                  />
                 ) : (
-                  <AiPicker {...pickerProps} />
+                  <AiPicker {...formPicker} />
                 ))}
               <button type="button" className="button button-primary button-wide" onClick={make} data-sfx="none">
                 {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
@@ -356,7 +378,7 @@ export default function ReviewerMaker() {
         </section>
         <p className="maker-foot">Made with love for Eve</p>
       </div>
-      <AiSettings open={settingsOpen} onClose={() => setSettingsOpen(false)}>
+      <AiSettings open={settingsOpen} onClose={closeSettings}>
         <AiPicker {...pickerProps} idPrefix="settings-" />
         <p className="settings-backup">
           {backups.length
