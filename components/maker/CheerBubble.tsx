@@ -38,6 +38,8 @@ export default function CheerBubble() {
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
+  // the "click me!" sign shows until the first tap, then she knows
+  const [tapped, setTapped] = useState(false);
 
   // pop in a moment after the reviewer shows up
   useEffect(() => {
@@ -68,16 +70,24 @@ export default function CheerBubble() {
       )}
       <button
         type="button"
-        className="cheer-face"
+        className={`cheer-me ${tapped ? "" : "is-new"}`}
         data-sfx="none"
         aria-label="Another note from ark"
         onClick={() => {
           play("add");
+          setTapped(true);
           setMessage(pick(message));
           setOpen(true);
         }}
       >
-        <Image src="/cheer/ark.png" alt="" width={56} height={56} />
+        <span className="cheer-face">
+          <Image src="/cheer/ark.png" alt="" width={56} height={56} />
+        </span>
+        {!tapped && (
+          <span className="cheer-hint" aria-hidden="true">
+            Click me!
+          </span>
+        )}
       </button>
     </aside>
   );

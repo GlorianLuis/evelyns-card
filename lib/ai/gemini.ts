@@ -93,20 +93,39 @@ export const gemini: Provider = {
       }),
     });
     if (!response.ok) throw friendly(response.status, await errorText(response));
+    return readGeminiText(response, onText, "Gemini declined to make a reviewer from this file. Try another model or file.");
+  },
 
-    let text = "";
-    let blocked = false;
-    for await (const event of readSseJson(response)) {
-      const candidate = (event.candidates as { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[] | undefined)?.[0];
-      for (const part of candidate?.content?.parts ?? []) {
-        if (part.text && !part.thought) {
-          text += part.text;
-          onText(part.text);
-        }
-      }
-      if (candidate?.finishReason && /SAFETY|BLOCKLIST|PROHIBITED/.test(candidate.finishReason)) blocked = true;
-    }
-    if (blocked && !text) throw new FriendlyError("Gemini declined to make a reviewer from this file. Try another model or file.");
-    return text;
+  async chat({ apiKey, model, system, messages, onText, signal }) {
+    const response = await fetch(`${BASE}/${model.id}:streamGenerateContent?alt=sse`, {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] })),
+        generationConfig: { maxOutputTokens: 8192 },
+      }),
+    });
+    if (!response.ok) throw friendly(response.status, await errorText(response));
+    return readGeminiText(response, onText, "Gemini won't answer that one. Try asking another way.");
   },
 };
+
+// streams gemini's answer text, skipping its thinking parts
+async function readGeminiText(response: Response, onText: (chunk: string) => void, blockedMessage: string) {
+  let text = "";
+  let blocked = false;
+  for await (const event of readSseJson(response)) {
+    const candidate = (event.candidates as { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[] | undefined)?.[0];
+    for (const part of candidate?.content?.parts ?? []) {
+      if (part.text && !part.thought) {
+        text += part.text;
+        onText(part.text);
+      }
+    }
+    if (candidate?.finishReason && /SAFETY|BLOCKLIST|PROHIBITED/.test(candidate.finishReason)) blocked = true;
+  }
+  if (blocked && !text) throw new FriendlyError(blockedMessage);
+  return text;
+}

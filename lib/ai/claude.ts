@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { FriendlyError, type ModelOption, type Provider } from "./types";
 
+const CHAT_MAX_TOKENS = 8000;
+
 // the key never leaves the person's browser: the call goes straight to anthropic (ark, 2026-12-13)
 function client(apiKey: string) {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
@@ -93,6 +95,30 @@ export const claude: Provider = {
       if (message.stop_reason === "refusal") {
         throw new FriendlyError("Claude declined to make a reviewer from this file. Try another model or file.");
       }
+      return message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+    } catch (error) {
+      if (error instanceof FriendlyError || signal.aborted) throw error;
+      throw friendly(error);
+    }
+  },
+
+  async chat({ apiKey, model, system, messages, onText, signal }) {
+    try {
+      const useFallbacks = FALLBACK_MODELS.test(model.id);
+      const stream = client(apiKey).beta.messages.stream(
+        {
+          model: model.id,
+          max_tokens: CHAT_MAX_TOKENS,
+          system,
+          output_config: { effort: "low" },
+          ...(useFallbacks ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+          messages: messages.map((m) => ({ role: m.role, content: m.text })),
+        },
+        { signal },
+      );
+      stream.on("text", onText);
+      const message = await stream.finalMessage();
+      if (message.stop_reason === "refusal") throw new FriendlyError("Claude won't answer that one. Try asking another way.");
       return message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
     } catch (error) {
       if (error instanceof FriendlyError || signal.aborted) throw error;

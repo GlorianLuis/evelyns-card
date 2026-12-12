@@ -9,10 +9,11 @@ import { play } from "@/lib/sound/sfx";
 import LessonDrop, { type MakeMode } from "./LessonDrop";
 import AiPicker, { AiSummary, type PickerProps } from "./AiPicker";
 import AiSettings from "./AiSettings";
+import EvelynChat from "@/components/chat/EvelynChat";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
 import { PROVIDERS, getProvider } from "@/lib/ai/providers";
-import { runReviewer, type Route } from "@/lib/ai/run";
+import { runAcrossAis, type Route } from "@/lib/ai/run";
 import { AUTO_MODEL, FriendlyError, type LessonPdf, type ModelOption, type ProviderId } from "@/lib/ai/types";
 import { cleanReviewerHtml, looksComplete } from "@/lib/reviewer/clean-html";
 import { reviewerTitle, type ReviewerOutcome } from "@/lib/reviewer/outcome";
@@ -60,10 +61,23 @@ export default function ReviewerMaker() {
   const [keyReady, setKeyReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // on narrow screens only one of the two shows at a time; wide screens show both side by side
+  const [view, setView] = useState<"card" | "chat">("card");
   // what the page showed when settings opened: it stays as is behind the panel until it closes (ark, 2026-12-13)
-  const [frozen, setFrozen] = useState<{ keyReady: boolean; pickerProps: PickerProps; mood: Mood } | null>(null);
+  const [frozen, setFrozen] = useState<{
+    keyReady: boolean;
+    pickerProps: PickerProps;
+    mood: Mood;
+  } | null>(null);
 
-  const [progress, setProgress] = useState({ words: 0, step: 1, steps: 1, lessonName: "", modelLabel: "", switchNote: "" });
+  const [progress, setProgress] = useState({
+    words: 0,
+    step: 1,
+    steps: 1,
+    lessonName: "",
+    modelLabel: "",
+    switchNote: "",
+  });
   const [makeError, setMakeError] = useState("");
   const [outcomes, setOutcomes] = useState<ReviewerOutcome[]>([]);
 
@@ -181,22 +195,18 @@ export default function ReviewerMaker() {
     }
     if (keyState !== "ok") {
       play("error");
-      setKeyError(keyState === "checking" ? "Still checking your key. Try again in a second." : keyError || `Paste your ${provider.name} API key first.`);
+      setKeyError(
+        keyState === "checking"
+          ? "Still checking your key. Try again in a second."
+          : keyError || `Paste your ${provider.name} API key first.`,
+      );
       setKeyState(keyState === "checking" ? "checking" : "bad");
       document.getElementById("api-key")?.focus();
       return;
     }
 
-    const chosen = models.find((m) => m.id === modelId);
-    const candidates = chosen ? [chosen] : provider.rankForReviewer(models).slice(0, AUTO_TRIES);
-    // the chosen ai first, then every other ai with a saved key as a backup, free gemini first
-    const routes: Route[] = [
-      { provider, apiKey: apiKey.trim(), candidates },
-      ...PROVIDERS.flatMap((p) => {
-        const key = keys[p.id]?.trim();
-        return p.id !== providerId && key ? [{ provider: p, apiKey: key }] : [];
-      }),
-    ];
+    const routes = buildRoutes();
+    const candidates = routes[0].candidates ?? [];
     const jobs = combined ? [files] : files.map((f) => [f]);
 
     const controller = new AbortController();
@@ -210,13 +220,27 @@ export default function ReviewerMaker() {
       const names = job.map((f) => f.name);
       const title = reviewerTitle(names);
       let words = 0;
-      setProgress({ words: 0, step: index + 1, steps: jobs.length, lessonName: combined ? `${names.length} lessons` : names[0], modelLabel: candidates[0]?.label ?? "", switchNote: "" });
+      setProgress({
+        words: 0,
+        step: index + 1,
+        steps: jobs.length,
+        lessonName: combined ? `${names.length} lessons` : names[0],
+        modelLabel: candidates[0]?.label ?? "",
+        switchNote: "",
+      });
 
       try {
         const pdfs: LessonPdf[] = await Promise.all(job.map(async (f) => ({ name: f.name, base64: await readBase64(f) })));
-        const { raw, model } = await runReviewer({
+        const { raw, model } = await runAcrossAis({
           routes,
-          pdfs,
+          call: (ai, key, m, onText) =>
+            ai.generate({
+              apiKey: key,
+              model: m,
+              pdfs,
+              onText,
+              signal: controller.signal,
+            }),
           tries: AUTO_TRIES,
           signal: controller.signal,
           onModel: (m, ai, switchedFrom) => {
@@ -236,7 +260,13 @@ export default function ReviewerMaker() {
         if (!/<html|<body|<h1|<table/i.test(raw)) {
           throw new FriendlyError("The AI didn't send back a reviewer. Try again, or pick another model.");
         }
-        done.push({ ok: true, title, ...cleanReviewerHtml(raw), truncated: !looksComplete(raw), modelLabel: model.label });
+        done.push({
+          ok: true,
+          title,
+          ...cleanReviewerHtml(raw),
+          truncated: !looksComplete(raw),
+          modelLabel: model.label,
+        });
       } catch (error) {
         if (controller.signal.aborted) break;
         // with one reviewer, go back to the form; with several, keep going and show this one as failed
@@ -264,6 +294,19 @@ export default function ReviewerMaker() {
       }
       setStage("form");
     }
+  }
+
+  // the chosen ai first, then every other ai with a saved key as a backup, free gemini first
+  function buildRoutes(): Route[] {
+    const chosen = models.find((m) => m.id === modelId);
+    const candidates = chosen ? [chosen] : provider.rankForReviewer(models).slice(0, AUTO_TRIES);
+    return [
+      { provider, apiKey: apiKey.trim(), candidates },
+      ...PROVIDERS.flatMap((p) => {
+        const key = keys[p.id]?.trim();
+        return p.id !== providerId && key ? [{ provider: p, apiKey: key }] : [];
+      }),
+    ];
   }
 
   function cancel() {
@@ -320,18 +363,30 @@ export default function ReviewerMaker() {
     );
   }
 
+  const chosenModel = models.find((m) => m.id === modelId);
+  const chatStatus = `${provider.name} · ${chosenModel ? chosenModel.label : "Auto"}`;
+
   return (
-    <main className="maker">
+    <main className={`maker show-${view}`}>
       <Decor />
+      <div className="maker-switch" role="tablist" aria-label="Show">
+        {(["card", "chat"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="tab"
+            aria-selected={view === v}
+            aria-controls={v === "card" ? "maker-main" : "maker-chat"}
+            className={`maker-switch-tab ${view === v ? "is-on" : ""}`}
+            onClick={() => setView(v)}
+          >
+            {v === "card" ? "Card" : "Chat"}
+          </button>
+        ))}
+      </div>
       <Toggles className="maker-toggles">
         {stage === "form" && (
-          <button
-            type="button"
-            className="toggle-chip"
-            onClick={openSettings}
-            aria-label="Settings"
-            aria-haspopup="dialog"
-          >
+          <button type="button" className="toggle-chip" onClick={openSettings} aria-label="Settings" aria-haspopup="dialog">
             <span className="toggle-face" aria-hidden="true">
               <Settings size={18} strokeWidth={2.2} />
             </span>
@@ -339,45 +394,54 @@ export default function ReviewerMaker() {
         )}
       </Toggles>
       <div className="maker-stage">
-        <Mascot className="maker-mascot" mood={frozen?.mood ?? mood} size={120} />
-        <section className="maker-card" aria-labelledby="maker-title">
-          <header className="maker-head">
-            <h1 id="maker-title" className="maker-title">
-              Evelyn&rsquo;s Card
-            </h1>
-            <p className="maker-sub">Turn lesson PDFs into reviewers.</p>
-          </header>
+        <div className="maker-main" id="maker-main">
+          <Mascot className="maker-mascot" mood={frozen?.mood ?? mood} size={120} />
+          <section className="maker-card" aria-labelledby="maker-title">
+            <header className="maker-head">
+              <h1 id="maker-title" className="maker-title">
+                Evelyn&rsquo;s Card
+              </h1>
+              <p className="maker-sub">Turn lesson PDFs into reviewers.</p>
+            </header>
 
-          {stage === "making" ? (
-            <MakingProgress {...progress} onCancel={cancel} />
-          ) : (
-            <div className="maker-form">
-              {makeError && (
-                <p className="maker-alert" role="alert">
-                  {makeError}
-                </p>
-              )}
-              <LessonDrop files={files} error={fileError} mode={mode} onAdd={addFiles} onRemove={removeFile} onMode={setMode} />
-              {loaded &&
-                (formReady ? (
-                  <AiSummary
-                    provider={formPicker.provider}
-                    keyState={formPicker.keyState}
-                    models={formPicker.models}
-                    modelId={formPicker.modelId}
-                    onOpen={openSettings}
-                  />
-                ) : (
-                  <AiPicker {...formPicker} />
-                ))}
-              <button type="button" className="button button-primary button-wide" onClick={make} data-sfx="none">
-                {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
-              </button>
-            </div>
-          )}
-        </section>
-        <p className="maker-foot">Made with love for Eve</p>
+            {stage === "making" ? (
+              <MakingProgress {...progress} onCancel={cancel} />
+            ) : (
+              <div className="maker-form">
+                {makeError && (
+                  <p className="maker-alert" role="alert">
+                    {makeError}
+                  </p>
+                )}
+                <LessonDrop files={files} error={fileError} mode={mode} onAdd={addFiles} onRemove={removeFile} onMode={setMode} />
+                {loaded &&
+                  (formReady ? (
+                    <AiSummary
+                      provider={formPicker.provider}
+                      keyState={formPicker.keyState}
+                      models={formPicker.models}
+                      modelId={formPicker.modelId}
+                      onOpen={openSettings}
+                    />
+                  ) : (
+                    <AiPicker {...formPicker} />
+                  ))}
+                <button type="button" className="button button-primary button-wide" onClick={make} data-sfx="none">
+                  {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+        <EvelynChat
+          className="maker-chat"
+          ready={keyState === "ok"}
+          status={chatStatus}
+          getRoutes={buildRoutes}
+          onOpenSettings={openSettings}
+        />
       </div>
+      <p className="maker-foot">Made with love for Eve</p>
       <AiSettings open={settingsOpen} onClose={closeSettings}>
         <AiPicker {...pickerProps} idPrefix="settings-" />
         <p className="settings-backup">

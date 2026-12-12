@@ -86,15 +86,39 @@ export const openai: Provider = {
       throw friendly(response.status);
     }
 
-    let text = "";
-    for await (const event of readSseJson(response)) {
-      if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
-        text += event.delta;
-        onText(event.delta);
-      } else if (event.type === "response.failed" || event.type === "error") {
-        throw new FriendlyError("OpenAI stopped partway through. Try again in a moment.", !text);
-      }
+    return readOpenAiText(response, onText);
+  },
+
+  async chat({ apiKey, model, system, messages, onText, signal }) {
+    const response = await fetch(`${BASE}/responses`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        model: model.id,
+        instructions: system,
+        stream: true,
+        max_output_tokens: 8000,
+        input: messages.map((m) => ({ role: m.role, content: m.text })),
+      }),
+    });
+    if (!response.ok) {
+      await errorText(response);
+      throw friendly(response.status);
     }
-    return text;
+    return readOpenAiText(response, onText);
   },
 };
+
+async function readOpenAiText(response: Response, onText: (chunk: string) => void) {
+  let text = "";
+  for await (const event of readSseJson(response)) {
+    if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+      text += event.delta;
+      onText(event.delta);
+    } else if (event.type === "response.failed" || event.type === "error") {
+      throw new FriendlyError("OpenAI stopped partway through. Try again in a moment.", !text);
+    }
+  }
+  return text;
+}

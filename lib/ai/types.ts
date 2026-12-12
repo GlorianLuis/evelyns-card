@@ -12,6 +12,17 @@ export type GenerateInput = {
   signal: AbortSignal;
 };
 
+export type ChatMessage = { role: "user" | "assistant"; text: string };
+
+export type ChatInput = {
+  apiKey: string;
+  model: ModelOption;
+  system: string;
+  messages: ChatMessage[];
+  onText: (chunk: string) => void;
+  signal: AbortSignal;
+};
+
 export type Provider = {
   id: ProviderId;
   name: string;
@@ -27,6 +38,8 @@ export type Provider = {
   // best first for writing a long, structured reviewer; auto mode tries them in this order
   rankForReviewer: (models: ModelOption[]) => ModelOption[];
   generate: (input: GenerateInput) => Promise<string>;
+  // a normal back-and-forth chat for evelyn's chat
+  chat: (input: ChatInput) => Promise<string>;
 };
 
 // errors with a message that's safe and friendly to show the person.

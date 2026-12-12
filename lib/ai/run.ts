@@ -1,11 +1,12 @@
-import { FriendlyError, type LessonPdf, type ModelOption, type Provider } from "./types";
+import { FriendlyError, type ModelOption, type Provider } from "./types";
 
 // one ai to try: its key, and the models to try in order (left out = auto, found when it's reached)
 export type Route = { provider: Provider; apiKey: string; candidates?: ModelOption[] };
 
 type RunInput = {
   routes: Route[];
-  pdfs: LessonPdf[];
+  // the actual request to one model: making a reviewer, or one chat reply
+  call: (provider: Provider, apiKey: string, model: ModelOption, onText: (chunk: string) => void) => Promise<string>;
   signal: AbortSignal;
   // how many models auto tries on each ai
   tries: number;
@@ -16,7 +17,7 @@ type RunInput = {
 
 // try the chosen ai's models in order; when one is busy or its usage runs out before anything
 // was written, move to the next model, then hop to the next ai that has a saved key (ark, 2026-12-13)
-export async function runReviewer({ routes, pdfs, signal, tries, onText, onModel }: RunInput) {
+export async function runAcrossAis({ routes, call, signal, tries, onText, onModel }: RunInput) {
   // the first failure is the one worth showing if every backup fails too
   let firstError: unknown = null;
   let lastProvider: Provider | undefined;
@@ -38,15 +39,9 @@ export async function runReviewer({ routes, pdfs, signal, tries, onText, onModel
       onModel(model, route.provider, lastProvider && lastProvider !== route.provider ? lastProvider : undefined);
       lastProvider = route.provider;
       try {
-        const raw = await route.provider.generate({
-          apiKey: route.apiKey,
-          model,
-          pdfs,
-          signal,
-          onText: (chunk) => {
-            wrote = true;
-            onText(chunk);
-          },
+        const raw = await call(route.provider, route.apiKey, model, (chunk) => {
+          wrote = true;
+          onText(chunk);
         });
         return { raw, model, provider: route.provider };
       } catch (error) {
