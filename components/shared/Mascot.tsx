@@ -15,7 +15,7 @@ export default function Mascot({ mood = "happy", size = 110, className = "" }: {
   return (
     <Image
       key={mood}
-      className={`mascot ${className}`}
+      className={`mascot is-${mood} ${className}`}
       src={`/mascot/${mood}.png`}
       alt={ALT[mood]}
       width={size}
