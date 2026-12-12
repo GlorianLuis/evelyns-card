@@ -1,0 +1,18 @@
+.logo-mark {
+  flex: none;
+  display: block;
+}
+
+.logo-back {
+  fill: var(--brand-soft);
+}
+
+.logo-front {
+  fill: var(--surface);
+  stroke: var(--brand);
+  stroke-width: 1.6;
+}
+
+.logo-heart {
+  fill: var(--brand);
+}

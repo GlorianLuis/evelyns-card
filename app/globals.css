@@ -1,49 +1,111 @@
+/* theme tokens and base rules only. feature styles live in components/<feature>/styles. */
+
+/* pink theme for evelyn's card; brand pink is for actions, neutrals for structure (ark, 2026-12-13) */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #fffafc;
+  --surface: #ffffff;
+  --surface-soft: #fdf0f5;
+  --text: #2b1720;
+  --text-muted: #6e5560;
+  --hairline: #f0dde5;
+  --brand: #c2255c;
+  --brand-hover: #a61e4d;
+  --brand-soft: #fce4ee;
+  --on-brand: #ffffff;
+  --success: #2f7d4f;
+  --warning: #b35c00;
+  --error: #c92a2a;
+  --info: #1c6dd0;
+  --focus: #e64980;
+
+  --font-body: var(--font-nunito), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+
+  --radius: 12px;
+  --radius-small: 8px;
+  --page-width: 720px;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #160d12;
+    --surface: #1f141a;
+    --surface-soft: #2a1922;
+    --text: #fbeef4;
+    --text-muted: #c4a9b6;
+    --hairline: #3a2630;
+    --brand: #f783ac;
+    --brand-hover: #faa2c1;
+    --brand-soft: #3d1f2d;
+    --on-brand: #2b0a19;
+    --success: #69db7c;
+    --warning: #ffa94d;
+    --error: #ff8787;
+    --info: #74c0fc;
+    --focus: #faa2c1;
+    color-scheme: dark;
   }
 }
 
-html {
-  height: 100%;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
-
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+
+p {
   margin: 0;
 }
 
 a {
-  color: inherit;
-  text-decoration: none;
+  color: var(--brand);
 }
 
-@media (prefers-color-scheme: dark) {
+a,
+button,
+summary {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
   html {
-    color-scheme: dark;
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

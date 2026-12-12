@@ -1,0 +1,55 @@
+/* buttons: primary is filled, secondary is a soft fill, tertiary is text only */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.button-primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.button-primary:hover {
+  background: var(--brand-hover);
+}
+
+.button-secondary {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.button-tertiary {
+  background: none;
+  color: var(--brand);
+  padding: 0 12px;
+}
+
+.button-tertiary:hover {
+  text-decoration: underline;
+}
+
+.button-small {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 15px;
+  position: relative;
+}
+
+/* keeps a 44px tap area around the smaller header button */
+.button-small::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}

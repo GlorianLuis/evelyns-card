@@ -1,0 +1,61 @@
+/* one readable column, sections split by a 1px hairline (ark, 2026-12-13) */
+.section {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 56px 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.section-title {
+  font-size: 32px;
+  margin-bottom: 12px;
+}
+
+.section-lead {
+  color: var(--text-muted);
+  margin-bottom: 32px;
+}
+
+/* a plain list split by hairlines, used instead of card grids */
+.row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.row:first-child {
+  border-top: 1px solid var(--hairline);
+}
+
+.row-icon {
+  flex: none;
+  color: var(--brand);
+  margin-top: 3px;
+}
+
+.row-title {
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.row-text {
+  color: var(--text-muted);
+}
+
+@media (max-width: 540px) {
+  .section {
+    padding: 40px 20px;
+  }
+  .section-title {
+    font-size: 28px;
+  }
+}
