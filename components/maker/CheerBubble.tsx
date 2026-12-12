@@ -34,6 +34,9 @@ export const HELLOS = [
   "Study date tayo? Ikaw review, ako cheer!",
 ];
 
+// what ark says when she closes his note: he goes sad until she taps him (ark, 2026-12-13)
+const SAD_NOTE = "Bakit mo naman ako inalis? Click mo 'ko para mabalik.";
+
 // after a while the bubble tucks away and only ark stays; tapping him says something new
 const SHOW_MS = 9000;
 
@@ -51,7 +54,7 @@ type Props = {
 export default function CheerBubble({ opening = CHEERS, className = "" }: Props) {
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState(false);
-  const [gone, setGone] = useState(false);
+  const [sad, setSad] = useState(false);
   // the "click me!" sign shows until the first tap, then she knows
   const [tapped, setTapped] = useState(false);
 
@@ -72,34 +75,47 @@ export default function CheerBubble({ opening = CHEERS, className = "" }: Props)
     return () => clearTimeout(timer);
   }, [open, message]);
 
-  if (gone || !message) return null;
+  if (!message) return null;
+
+  function closeNote() {
+    setSad(true);
+    setMessage(SAD_NOTE);
+    setOpen(true);
+  }
+
+  function tapArk() {
+    play("add");
+    setTapped(true);
+    setSad(false);
+    setMessage(pick(opening === CHEERS ? CHEERS : [...opening, ...CHEERS], message));
+    setOpen(true);
+  }
 
   return (
-    <aside className={`cheer ${className}`} aria-label="A note from ark">
+    <aside className={`cheer ${sad ? "is-sad" : ""} ${className}`} aria-label="A note from ark">
       {open && (
         <div className="cheer-bubble" key={message}>
           <p aria-live="polite">{message}</p>
-          <button type="button" className="cheer-close" onClick={() => setGone(true)} aria-label="Close note" data-sfx="remove">
-            <X size={16} />
-          </button>
+          {!sad && (
+            <button type="button" className="cheer-close" onClick={closeNote} aria-label="Close note" data-sfx="remove">
+              <X size={16} />
+            </button>
+          )}
         </div>
       )}
       <button
         type="button"
-        className={`cheer-me ${tapped ? "" : "is-new"}`}
+        className={`cheer-me ${tapped || sad ? "" : "is-new"}`}
         data-sfx="none"
-        aria-label="Another note from ark"
-        onClick={() => {
-          play("add");
-          setTapped(true);
-          setMessage(pick(opening === CHEERS ? CHEERS : [...opening, ...CHEERS], message));
-          setOpen(true);
-        }}
+        aria-label={sad ? "Bring ark back" : "Another note from ark"}
+        onClick={tapArk}
       >
+        {/* both faces load up front, so the sad one shows without a blank moment */}
         <span className="cheer-face">
-          <Image src="/cheer/ark.png" alt="" width={56} height={56} />
+          <Image className="cheer-happy" src="/cheer/ark.png" alt="" width={56} height={56} loading="eager" />
+          <Image className="cheer-sad" src="/cheer/ark-sad.png" alt="" width={56} height={56} loading="eager" />
         </span>
-        {!tapped && (
+        {!tapped && !sad && (
           <span className="cheer-hint" aria-hidden="true">
             Click me!
           </span>
