@@ -128,3 +128,68 @@
 .model-select:focus {
   border-color: var(--brand);
 }
+
+/* the short "which AI" row shown once a key works */
+.ai-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px 8px 12px;
+  border: 2px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-summary:hover {
+  border-color: var(--brand);
+}
+
+.ai-summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+.ai-summary-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.ai-summary-text strong {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.ai-summary-model {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ai-summary-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--brand-text);
+}

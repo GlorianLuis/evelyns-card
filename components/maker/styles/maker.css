@@ -202,7 +202,7 @@
     font-size: 28px;
   }
   .maker-foot,
-  .ai-switch .field-label {
+  .maker-form .ai-switch .field-label {
     position: absolute;
     width: 1px;
     height: 1px;

@@ -1,0 +1,97 @@
+/* settings: a centered glass card on desktop, a bottom sheet on phones (ark, 2026-12-13) */
+.settings {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1.5px solid var(--glass-edge);
+  border-radius: var(--radius-big);
+  /* solid underneath the glass so the form behind never shows through the text */
+  background: var(--glass-sheen), linear-gradient(var(--glass-solid), var(--glass-solid)), var(--bg);
+  color: var(--text);
+  box-shadow: var(--glass-shadow);
+  overflow: auto;
+}
+
+.settings[open] {
+  animation: settings-pop 0.22s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.settings::backdrop {
+  background: rgba(74, 18, 53, 0.35);
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settings-title {
+  font-size: 24px;
+  color: var(--brand-text);
+}
+
+.settings-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.settings-close:hover {
+  background: var(--surface-soft);
+}
+
+.settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@keyframes settings-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* phones: slide up from the bottom, no blur behind it */
+@media (max-width: 640px) {
+  .settings {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-bottom: 0;
+    border-radius: var(--radius-big) var(--radius-big) 0 0;
+  }
+
+  .settings[open] {
+    animation: settings-rise 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .settings-panel {
+    padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes settings-rise {
+  from {
+    transform: translateY(100%);
+  }
+}

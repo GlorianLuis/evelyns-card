@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Settings } from "lucide-react";
 import Mascot, { type Mood } from "@/components/shared/Mascot";
 import Decor from "@/components/shared/Decor";
 import Toggles from "@/components/shared/Toggles";
 import { play } from "@/lib/sound/sfx";
 import LessonDrop, { type MakeMode } from "./LessonDrop";
-import AiPicker from "./AiPicker";
+import AiPicker, { AiSummary } from "./AiPicker";
+import AiSettings from "./AiSettings";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
 import { getProvider } from "@/lib/ai/providers";
@@ -54,6 +56,10 @@ export default function ReviewerMaker() {
   const [modelId, setModelId] = useState(AUTO_MODEL);
   const [keyState, setKeyState] = useState<KeyState>("empty");
   const [keyError, setKeyError] = useState("");
+  // true once this provider's key is known to work (or was saved before): the form then hides the AI fields
+  const [keyReady, setKeyReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [progress, setProgress] = useState({ words: 0, step: 1, steps: 1, lessonName: "", modelLabel: "" });
   const [makeError, setMakeError] = useState("");
@@ -72,6 +78,8 @@ export default function ReviewerMaker() {
     if (saved.mode) setMode(saved.mode);
     setKeys(saved.keys ?? {});
     setSavedModels(saved.models ?? {});
+    setKeyReady(Boolean(saved.keys?.[saved.provider ?? "gemini"]?.trim()));
+    setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     loadedRef.current = true;
   }, []);
@@ -87,6 +95,7 @@ export default function ReviewerMaker() {
     const timer = setTimeout(async () => {
       if (key.length < 12) {
         setKeyState("empty");
+        setKeyReady(false);
         setModels([]);
         return;
       }
@@ -100,11 +109,14 @@ export default function ReviewerMaker() {
         const remembered = savedModels[providerId];
         setModelId(remembered && list.some((m) => m.id === remembered) ? remembered : AUTO_MODEL);
         setKeyState("ok");
+        setKeyReady(true);
         play("key");
       } catch (error) {
         if (controller.signal.aborted) return;
         setModels([]);
         setKeyState("bad");
+        // a saved key that stopped working comes back onto the form so it can be fixed
+        setKeyReady(false);
         setKeyError(error instanceof FriendlyError ? error.message : "Couldn't check that key. Check your internet connection.");
       }
     }, 600);
@@ -158,6 +170,11 @@ export default function ReviewerMaker() {
     if (combined && files.reduce((sum, f) => sum + f.size, 0) > MAX_COMBINED) {
       play("error");
       setFileError("Together these PDFs are over 15 MB. Choose One Each, or remove a lesson.");
+      return;
+    }
+    if (keyState !== "ok" && keyReady) {
+      play("error");
+      setMakeError("Still checking your key. Try again in a second.");
       return;
     }
     if (keyState !== "ok") {
@@ -245,6 +262,23 @@ export default function ReviewerMaker() {
     setStage("form");
   }
 
+  const pickerProps = {
+    provider,
+    providerId,
+    onProvider: (id: ProviderId) => {
+      setProviderId(id);
+      setKeyError("");
+      setKeyReady(Boolean(keys[id]?.trim()));
+    },
+    apiKey,
+    onKey: (value: string) => setKeys((prev) => ({ ...prev, [providerId]: value })),
+    keyState,
+    keyError,
+    models,
+    modelId,
+    onModel: chooseModel,
+  };
+
   // her face follows what is happening
   const mood: Mood = stage === "making" ? "sleepy" : makeError || fileError || keyState === "bad" ? "crying" : "happy";
 
@@ -259,7 +293,21 @@ export default function ReviewerMaker() {
   return (
     <main className="maker">
       <Decor />
-      <Toggles className="maker-toggles" />
+      <Toggles className="maker-toggles">
+        {stage === "form" && (
+          <button
+            type="button"
+            className="toggle-chip"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Settings"
+            aria-haspopup="dialog"
+          >
+            <span className="toggle-face" aria-hidden="true">
+              <Settings size={18} strokeWidth={2.2} />
+            </span>
+          </button>
+        )}
+      </Toggles>
       <div className="maker-stage">
         <Mascot className="maker-mascot" mood={mood} size={120} />
         <section className="maker-card" aria-labelledby="maker-title">
@@ -280,21 +328,12 @@ export default function ReviewerMaker() {
                 </p>
               )}
               <LessonDrop files={files} error={fileError} mode={mode} onAdd={addFiles} onRemove={removeFile} onMode={setMode} />
-              <AiPicker
-                provider={provider}
-                providerId={providerId}
-                onProvider={(id) => {
-                  setProviderId(id);
-                  setKeyError("");
-                }}
-                apiKey={apiKey}
-                onKey={(value) => setKeys((prev) => ({ ...prev, [providerId]: value }))}
-                keyState={keyState}
-                keyError={keyError}
-                models={models}
-                modelId={modelId}
-                onModel={chooseModel}
-              />
+              {loaded &&
+                (keyReady ? (
+                  <AiSummary provider={provider} keyState={keyState} models={models} modelId={modelId} onOpen={() => setSettingsOpen(true)} />
+                ) : (
+                  <AiPicker {...pickerProps} />
+                ))}
               <button type="button" className="button button-primary button-wide" onClick={make} data-sfx="none">
                 {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
               </button>
@@ -303,6 +342,9 @@ export default function ReviewerMaker() {
         </section>
         <p className="maker-foot">Made with love for Eve</p>
       </div>
+      <AiSettings open={settingsOpen} onClose={() => setSettingsOpen(false)}>
+        <AiPicker {...pickerProps} idPrefix="settings-" />
+      </AiSettings>
     </main>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Check, Eye, EyeOff, LoaderCircle, Settings2, Sparkles } from "lucide-react";
 import { PROVIDERS } from "@/lib/ai/providers";
 import { AUTO_MODEL, type ModelOption, type Provider, type ProviderId } from "@/lib/ai/types";
 import type { KeyState } from "./ReviewerMaker";
@@ -18,10 +18,15 @@ type Props = {
   models: ModelOption[];
   modelId: string;
   onModel: (id: string) => void;
+  // the picker can show on the form and in settings at once, so their ids must differ
+  idPrefix?: string;
 };
 
 export default function AiPicker(props: Props) {
-  const { provider, providerId, onProvider, apiKey, onKey, keyState, keyError, models, modelId, onModel } = props;
+  const { provider, providerId, onProvider, apiKey, onKey, keyState, keyError, models, modelId, onModel, idPrefix = "" } = props;
+  const keyId = `${idPrefix}api-key`;
+  const statusId = `${idPrefix}key-status`;
+  const modelFieldId = `${idPrefix}model`;
   const [showKey, setShowKey] = useState(false);
   const showError = keyState === "bad" && keyError;
   const autoPick = provider.rankForReviewer(models)[0];
@@ -33,7 +38,7 @@ export default function AiPicker(props: Props) {
         <div className="ai-options">
           {PROVIDERS.map((p) => (
             <label key={p.id} className={`ai-option ${p.id === providerId ? "is-on" : ""}`}>
-              <input type="radio" name="provider" value={p.id} checked={p.id === providerId} onChange={() => onProvider(p.id)} />
+              <input type="radio" name={`${idPrefix}provider`} value={p.id} checked={p.id === providerId} onChange={() => onProvider(p.id)} />
               {p.name}
             </label>
           ))}
@@ -42,7 +47,7 @@ export default function AiPicker(props: Props) {
 
       <div className="field">
         <div className="field-row">
-          <label htmlFor="api-key" className="field-label">
+          <label htmlFor={keyId} className="field-label">
             {provider.name} API key
           </label>
           <a className="field-link" href={provider.keyUrl} target="_blank" rel="noreferrer">
@@ -51,7 +56,7 @@ export default function AiPicker(props: Props) {
         </div>
         <div className={`key-box ${showError ? "has-error" : ""}`}>
           <input
-            id="api-key"
+            id={keyId}
             className="key-input"
             type={showKey ? "text" : "password"}
             value={apiKey}
@@ -60,7 +65,7 @@ export default function AiPicker(props: Props) {
             autoComplete="off"
             spellCheck={false}
             aria-invalid={Boolean(showError)}
-            aria-describedby="key-status"
+            aria-describedby={statusId}
           />
           <span className="key-state" aria-hidden="true">
             {keyState === "checking" && <LoaderCircle className="key-spin" size={20} />}
@@ -75,17 +80,17 @@ export default function AiPicker(props: Props) {
             {showKey ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
         </div>
-        <p id="key-status" className={showError ? "field-error" : "field-help"} role={showError ? "alert" : undefined}>
+        <p id={statusId} className={showError ? "field-error" : "field-help"} role={showError ? "alert" : undefined}>
           {showError ? keyError : keyState === "checking" ? "Checking your key…" : "Your key stays on this device."}
         </p>
       </div>
 
       {keyState === "ok" && models.length > 0 && (
         <div className="field">
-          <label htmlFor="model" className="field-label">
+          <label htmlFor={modelFieldId} className="field-label">
             Model
           </label>
-          <select id="model" className="model-select" value={modelId} onChange={(event) => onModel(event.target.value)}>
+          <select id={modelFieldId} className="model-select" value={modelId} onChange={(event) => onModel(event.target.value)}>
             <option value={AUTO_MODEL}>Auto · best for reviewers{autoPick ? ` (${autoPick.label})` : ""}</option>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
@@ -96,5 +101,37 @@ export default function AiPicker(props: Props) {
         </div>
       )}
     </>
+  );
+}
+
+type SummaryProps = {
+  provider: Provider;
+  keyState: KeyState;
+  models: ModelOption[];
+  modelId: string;
+  onOpen: () => void;
+};
+
+// once a key works, the form only shows which AI is in use; tapping it opens settings (ark, 2026-12-13)
+export function AiSummary({ provider, keyState, models, modelId, onOpen }: SummaryProps) {
+  const chosen = models.find((m) => m.id === modelId);
+  const autoPick = provider.rankForReviewer(models)[0];
+  const modelText =
+    keyState !== "ok" ? "Checking your key…" : chosen ? chosen.label : `Auto${autoPick ? ` · ${autoPick.label}` : ""}`;
+
+  return (
+    <button type="button" className="ai-summary" onClick={onOpen} aria-haspopup="dialog">
+      <span className="ai-summary-icon" aria-hidden="true">
+        {keyState === "ok" ? <Sparkles size={18} /> : <LoaderCircle className="key-spin" size={18} />}
+      </span>
+      <span className="ai-summary-text">
+        <strong>{provider.name}</strong>
+        <span className="ai-summary-model">{modelText}</span>
+      </span>
+      <span className="ai-summary-edit">
+        <Settings2 size={18} aria-hidden="true" />
+        Change
+      </span>
+    </button>
   );
 }
