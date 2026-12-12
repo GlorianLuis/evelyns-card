@@ -14,6 +14,16 @@ const CHEERS = [
   "Kaya mo 'yan be!",
   "Proud ako sa'yo, ganda!",
   "Pahinga ka rin ha, inom ka tubig!",
+  "Ang sipag naman ng ganda ko!",
+  "Konting push pa be, malapit na!",
+  "Ikaw pa, ang talino mo kaya!",
+  "Basa basa lang be, kayang kaya 'yan!",
+  "Go lang ganda, laban!",
+  "Isa-isang lesson lang, okay lang 'yan be!",
+  "Galing mo talaga, proud ako sa'yo!",
+  "Review ka maigi ha, may treat ka sa'kin pag tapos!",
+  "Wag ka ma-stress be, nandito lang ako!",
+  "Ace mo 'yan ganda, sure ako!",
 ];
 
 // after a while the bubble tucks away and only ark stays; tapping him says something new
