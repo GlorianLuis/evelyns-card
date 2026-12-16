@@ -9,10 +9,13 @@ export type MakeMode = "each" | "combined";
 type Props = {
   files: File[];
   error: string;
-  mode: MakeMode;
+  // left out where the lessons always go together, like the quiz
+  mode?: MakeMode;
   onAdd: (files: File[]) => void;
   onRemove: (index: number) => void;
-  onMode: (mode: MakeMode) => void;
+  onMode?: (mode: MakeMode) => void;
+  // the card and the quiz both have one on the page, so their ids must differ
+  idPrefix?: string;
 };
 
 function size(bytes: number) {
@@ -20,10 +23,10 @@ function size(bytes: number) {
 }
 
 // one hidden input serves both the empty drop zone and the "add more" row
-function PickInput({ onAdd, describedBy }: { onAdd: (files: File[]) => void; describedBy?: string }) {
+function PickInput({ id, onAdd, describedBy }: { id: string; onAdd: (files: File[]) => void; describedBy?: string }) {
   return (
     <input
-      id="lesson-input"
+      id={id}
       className="drop-input"
       type="file"
       multiple
@@ -37,9 +40,10 @@ function PickInput({ onAdd, describedBy }: { onAdd: (files: File[]) => void; des
   );
 }
 
-export default function LessonDrop({ files, error, mode, onAdd, onRemove, onMode }: Props) {
+export default function LessonDrop({ files, error, mode, onAdd, onRemove, onMode, idPrefix = "" }: Props) {
   const [over, setOver] = useState(false);
-  const errorId = error ? "lesson-error" : undefined;
+  const inputId = `${idPrefix}lesson-input`;
+  const errorId = error ? `${idPrefix}lesson-error` : undefined;
 
   const dropProps = {
     onDragOver: (event: DragEvent) => {
@@ -61,7 +65,7 @@ export default function LessonDrop({ files, error, mode, onAdd, onRemove, onMode
           <p className="field-label">
             {files.length} {files.length === 1 ? "lesson" : "lessons"}
           </p>
-          {files.length > 1 && (
+          {files.length > 1 && onMode && (
             <div className="mode-switch" role="radiogroup" aria-label="How to make the reviewers">
               {(
                 [
@@ -87,7 +91,7 @@ export default function LessonDrop({ files, error, mode, onAdd, onRemove, onMode
 
       {files.length === 0 ? (
         <label className={`drop ${over ? "is-over" : ""} ${error ? "has-error" : ""}`} {...dropProps}>
-          <PickInput onAdd={onAdd} describedBy={errorId} />
+          <PickInput id={inputId} onAdd={onAdd} describedBy={errorId} />
           <FileUp className="drop-icon" size={28} strokeWidth={1.8} aria-hidden="true" />
           <span className="drop-text">
             <span className="drop-name">Choose Lesson PDFs</span>
@@ -111,7 +115,7 @@ export default function LessonDrop({ files, error, mode, onAdd, onRemove, onMode
             ))}
           </ul>
           <label className="lessons-add">
-            <PickInput onAdd={onAdd} describedBy={errorId} />
+            <PickInput id={inputId} onAdd={onAdd} describedBy={errorId} />
             <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
             Add More PDFs
           </label>
@@ -119,7 +123,7 @@ export default function LessonDrop({ files, error, mode, onAdd, onRemove, onMode
       )}
 
       {error && (
-        <p id="lesson-error" className="field-error">
+        <p id={errorId} className="field-error">
           {error}
         </p>
       )}

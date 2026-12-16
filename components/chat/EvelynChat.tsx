@@ -35,29 +35,41 @@ export default function EvelynChat({ className = "", ready, status, getRoutes, o
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [switchNote, setSwitchNote] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const stickRef = useRef(true);
-  const loadedRef = useRef(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved chat is only known in the browser
+    /* eslint-disable react-hooks/set-state-in-effect -- the saved chat is only known in the browser */
     setEntries(loadChat());
-    loadedRef.current = true;
+    setLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   // save once a reply is finished, not on every streamed word
   useEffect(() => {
-    if (loadedRef.current && !busy) saveChat(entries);
-  }, [entries, busy]);
+    if (loaded && !busy) saveChat(entries);
+  }, [entries, busy, loaded]);
 
   // keep the newest message in view while it's being written, unless she scrolled up to read
   useEffect(() => {
     const log = logRef.current;
     if (log && stickRef.current) log.scrollTop = log.scrollHeight;
   }, [entries]);
+
+  // the chat can't scroll while another feature is showing, so catch up when it appears
+  useEffect(() => {
+    const log = logRef.current;
+    if (!log) return;
+    const observer = new ResizeObserver(() => {
+      if (stickRef.current) log.scrollTop = log.scrollHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

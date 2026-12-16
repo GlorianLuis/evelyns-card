@@ -1,5 +1,4 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { FriendlyError, type ModelOption, type Provider } from "./types";
 
 const CHAT_MAX_TOKENS = 8000;
@@ -63,14 +62,14 @@ export const claude: Provider = {
     return ranked;
   },
 
-  async generate({ apiKey, model, pdfs, onText, signal }) {
+  async generate({ apiKey, model, pdfs, system, prompt, onText, signal }) {
     try {
       const useFallbacks = FALLBACK_MODELS.test(model.id);
       const stream = client(apiKey).beta.messages.stream(
         {
           model: model.id,
           max_tokens: 64000,
-          system: REVIEWER_SYSTEM_PROMPT,
+          system,
           output_config: { effort: "medium" },
           ...(useFallbacks ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
           messages: [
@@ -82,7 +81,7 @@ export const claude: Provider = {
                   title: pdf.name,
                   source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdf.base64 },
                 })),
-                { type: "text", text: reviewerUserPrompt(pdfs.map((pdf) => pdf.name)) },
+                { type: "text", text: prompt },
               ],
             },
           ],
@@ -93,7 +92,7 @@ export const claude: Provider = {
       const message = await stream.finalMessage();
 
       if (message.stop_reason === "refusal") {
-        throw new FriendlyError("Claude declined to make a reviewer from this file. Try another model or file.");
+        throw new FriendlyError("Claude declined to work from this file. Try another model or file.");
       }
       return message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
     } catch (error) {

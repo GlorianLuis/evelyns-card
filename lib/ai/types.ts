@@ -8,6 +8,9 @@ export type GenerateInput = {
   apiKey: string;
   model: ModelOption;
   pdfs: LessonPdf[];
+  // what to make from the lessons: a reviewer or a quiz
+  system: string;
+  prompt: string;
   onText: (chunk: string) => void;
   signal: AbortSignal;
 };

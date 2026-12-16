@@ -6,7 +6,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  /* the top clears the switch */
+  padding: 64px 16px 16px;
 }
 
 .maker-stage {
@@ -15,8 +16,6 @@
   margin-block: auto;
   width: 100%;
   max-width: 460px;
-  /* how far the card sits below the top of the mascot; the chat lines up with the card (ark, 2026-12-13) */
-  --rise: 106px;
 }
 
 .maker-main {
@@ -26,97 +25,71 @@
   align-items: center;
 }
 
-/* card | chat switch for screens too narrow to show both */
+.maker[hidden] {
+  display: none;
+}
+
+/* card | chat | quiz, in the middle of the top edge (ark, 2026-12-16) */
 .maker-switch {
-  position: fixed;
-  top: 6px;
-  left: 6px;
-  z-index: 3;
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: linear-gradient(var(--surface), var(--surface)), var(--bg);
-  box-shadow: inset 0 0 0 1.5px var(--glass-edge), 0 2px 8px rgba(224, 18, 122, 0.12);
-}
-
-.maker-switch-tab {
-  position: relative;
-  min-width: 64px;
-  min-height: 38px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--text-muted);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-/* a 44px tap area */
-.maker-switch-tab::after {
-  content: "";
   position: absolute;
-  inset: -3px 0;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
 }
 
-.maker-switch-tab.is-on {
-  background: var(--brand);
-  color: var(--on-brand);
+/* one feature at a time, on every screen size (ark, 2026-12-16) */
+.maker:not(.show-card) .maker-main,
+.maker:not(.show-chat) .maker-chat,
+.maker:not(.show-quiz) .maker-quiz {
+  display: none;
 }
 
-/* narrow screens: one at a time */
-@media (max-width: 959px) {
-  .show-card .maker-chat,
-  .show-chat .maker-main,
-  .show-chat .maker-foot,
-  .show-chat .maker-cheer {
+/* the chat fills the height it gets and scrolls inside itself */
+.show-chat .maker-stage {
+  max-width: 560px;
+}
+
+.maker-chat {
+  width: 100%;
+  height: calc(100dvh - 136px);
+  max-height: 760px;
+}
+
+/* a little wider, for reading questions */
+.show-quiz .maker-stage {
+  max-width: 520px;
+}
+
+/* ark's note needs room beside the chat and the quiz, or it covers their buttons */
+@media (max-width: 1279px) {
+  .maker:not(.show-card) .maker-cheer {
     display: none;
   }
-  .maker.show-chat {
-    padding-top: 60px;
+}
+
+/* phones: the switch moves to the left corner, beside the other switches */
+@media (max-width: 640px) {
+  .maker-switch {
+    top: 6px;
+    left: 6px;
+    transform: none;
+  }
+  .show-chat .maker-foot {
+    display: none;
   }
   .show-chat .maker-stage {
     margin-block: 0;
   }
-  .show-chat .maker-stage {
-    max-width: 560px;
-  }
   .maker-chat {
-    width: 100%;
-    height: calc(100dvh - 76px);
+    height: calc(100dvh - 80px);
     max-height: 820px;
-  }
-}
-
-/* wide screens: the card and the chat side by side, the same height */
-@media (min-width: 960px) {
-  .maker-switch {
-    display: none;
-  }
-  .maker-stage {
-    max-width: none;
-    width: auto;
-    display: grid;
-    grid-template-columns: 440px 480px;
-    gap: 28px;
-    align-items: start;
-  }
-  /* sized by the card, not by its own messages, so long chats scroll inside it */
-  .maker-chat {
-    align-self: stretch;
-    margin-top: var(--rise);
-    min-height: 440px;
-    contain: size;
   }
 }
 
 /* the sound and light/dark switches sit in the top corner, clear of the card */
 .maker-toggles {
-  position: fixed;
+  position: absolute;
   top: 6px;
   right: 6px;
   z-index: 3;
@@ -334,9 +307,6 @@
 
 /* short phones: tighten so the whole card still fits without scrolling */
 @media (max-height: 760px) {
-  .maker-stage {
-    --rise: 58px;
-  }
   .maker-mascot {
     width: 84px;
     height: 84px;
@@ -361,9 +331,6 @@
 
 /* very short screens (small phones): drop the extras so the form still fits (ark, 2026-12-13) */
 @media (max-height: 700px) {
-  .maker-stage {
-    --rise: 50px;
-  }
   .maker-mascot {
     width: 72px;
     height: 72px;
@@ -390,7 +357,7 @@
 
 @media (max-width: 400px) {
   .maker {
-    padding: 12px;
+    padding: 60px 12px 12px;
   }
   .maker-card {
     padding-left: 18px;
@@ -400,7 +367,19 @@
 
 /* the result view fills the whole screen */
 .maker-result {
-  display: block;
+  align-items: stretch;
+  justify-content: flex-start;
   padding: 0;
   height: 100dvh;
+}
+
+.maker-result-switch {
+  align-self: center;
+  margin: 6px 0;
+}
+
+.maker-result .result {
+  flex: 1;
+  min-height: 0;
+  height: auto;
 }

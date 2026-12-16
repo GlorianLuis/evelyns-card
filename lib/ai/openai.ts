@@ -1,4 +1,3 @@
-import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { errorText, readSseJson } from "./sse";
 import { FriendlyError, newestGeneration, type ModelOption, type Provider } from "./types";
 
@@ -60,14 +59,14 @@ export const openai: Provider = {
     return [...mini, ...full];
   },
 
-  async generate({ apiKey, model, pdfs, onText, signal }) {
+  async generate({ apiKey, model, pdfs, system, prompt, onText, signal }) {
     const response = await fetch(`${BASE}/responses`, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       signal,
       body: JSON.stringify({
         model: model.id,
-        instructions: REVIEWER_SYSTEM_PROMPT,
+        instructions: system,
         stream: true,
         max_output_tokens: 64000,
         input: [
@@ -75,7 +74,7 @@ export const openai: Provider = {
             role: "user",
             content: [
               ...pdfs.map((pdf) => ({ type: "input_file", filename: pdf.name, file_data: `data:application/pdf;base64,${pdf.base64}` })),
-              { type: "input_text", text: reviewerUserPrompt(pdfs.map((pdf) => pdf.name)) },
+              { type: "input_text", text: prompt },
             ],
           },
         ],

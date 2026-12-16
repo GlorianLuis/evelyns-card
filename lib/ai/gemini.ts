@@ -1,4 +1,3 @@
-import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { errorText, readSseJson } from "./sse";
 import { FriendlyError, newestGeneration, type ModelOption, type Provider } from "./types";
 
@@ -73,19 +72,19 @@ export const gemini: Provider = {
     return ranked;
   },
 
-  async generate({ apiKey, model, pdfs, onText, signal }) {
+  async generate({ apiKey, model, pdfs, system, prompt, onText, signal }) {
     const response = await fetch(`${BASE}/${model.id}:streamGenerateContent?alt=sse`, {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
       signal,
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: REVIEWER_SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: system }] },
         contents: [
           {
             role: "user",
             parts: [
               ...pdfs.map((pdf) => ({ inline_data: { mime_type: "application/pdf", data: pdf.base64 } })),
-              { text: reviewerUserPrompt(pdfs.map((pdf) => pdf.name)) },
+              { text: prompt },
             ],
           },
         ],
@@ -93,7 +92,7 @@ export const gemini: Provider = {
       }),
     });
     if (!response.ok) throw friendly(response.status, await errorText(response));
-    return readGeminiText(response, onText, "Gemini declined to make a reviewer from this file. Try another model or file.");
+    return readGeminiText(response, onText, "Gemini declined to work from this file. Try another model or file.");
   },
 
   async chat({ apiKey, model, system, messages, onText, signal }) {

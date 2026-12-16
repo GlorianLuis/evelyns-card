@@ -11,12 +11,16 @@ import AiPicker, { AiSummary, type PickerProps } from "./AiPicker";
 import AiSettings from "./AiSettings";
 import CheerBubble, { HELLOS } from "./CheerBubble";
 import EvelynChat from "@/components/chat/EvelynChat";
+import QuizMaker from "@/components/quiz/QuizMaker";
+import FeatureSwitch, { type Feature } from "@/components/shared/FeatureSwitch";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
 import { PROVIDERS, getProvider } from "@/lib/ai/providers";
 import { runAcrossAis, type Route } from "@/lib/ai/run";
-import { AUTO_MODEL, FriendlyError, type LessonPdf, type ModelOption, type ProviderId } from "@/lib/ai/types";
+import { AUTO_MODEL, FriendlyError, type ModelOption, type ProviderId } from "@/lib/ai/types";
 import { cleanReviewerHtml, looksComplete } from "@/lib/reviewer/clean-html";
+import { MAX_COMBINED, readLessons, totalSize } from "@/lib/lesson/read-lesson";
+import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { reviewerTitle, type ReviewerOutcome } from "@/lib/reviewer/outcome";
 import { loadSettings, saveSettings } from "@/lib/storage/settings";
 import "@/components/shared/styles/button.css";
@@ -27,19 +31,9 @@ export type KeyState = "empty" | "checking" | "ok" | "bad";
 type Stage = "form" | "making" | "done";
 
 const MAX_FILE = 15 * 1024 * 1024;
-const MAX_COMBINED = 15 * 1024 * 1024;
 const MAX_FILES = 10;
 // how many models auto mode tries before giving up
 const AUTO_TRIES = 3;
-
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new FriendlyError(`Couldn't open "${file.name}". Try choosing it again.`));
-    reader.readAsDataURL(file);
-  });
-}
 
 function friendlyMessage(error: unknown) {
   return error instanceof FriendlyError ? error.message : "Something went wrong while making the reviewer. Try again.";
@@ -62,8 +56,9 @@ export default function ReviewerMaker() {
   const [keyReady, setKeyReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // on narrow screens only one of the two shows at a time; wide screens show both side by side
-  const [view, setView] = useState<"card" | "chat">("card");
+  // one feature shows at a time on every screen; the others stay mounted, so a chat reply,
+  // a quiz or a reviewer keeps going while she looks at another one (ark, 2026-12-16)
+  const [view, setView] = useState<Feature>("card");
   // what the page showed when settings opened: it stays as is behind the panel until it closes (ark, 2026-12-13)
   const [frozen, setFrozen] = useState<{
     keyReady: boolean;
@@ -83,7 +78,6 @@ export default function ReviewerMaker() {
   const [outcomes, setOutcomes] = useState<ReviewerOutcome[]>([]);
 
   const abortRef = useRef<AbortController | null>(null);
-  const loadedRef = useRef(false);
   const provider = getProvider(providerId);
   const apiKey = keys[providerId] ?? "";
 
@@ -98,12 +92,12 @@ export default function ReviewerMaker() {
     setKeyReady(Boolean(saved.keys?.[saved.provider ?? "gemini"]?.trim()));
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
-    loadedRef.current = true;
   }, []);
 
+  // waits for the saved choices to be on screen first, or it would save the empty starting ones over them
   useEffect(() => {
-    if (loadedRef.current) saveSettings({ provider: providerId, keys, models: savedModels, mode });
-  }, [providerId, keys, savedModels, mode]);
+    if (loaded) saveSettings({ provider: providerId, keys, models: savedModels, mode });
+  }, [loaded, providerId, keys, savedModels, mode]);
 
   // check the key by listing the models it can use, a moment after typing stops
   useEffect(() => {
@@ -174,6 +168,16 @@ export default function ReviewerMaker() {
     setSavedModels((prev) => ({ ...prev, [providerId]: id }));
   }
 
+  // the card and the quiz need a working key: say it's still being checked, or go to the key box
+  function checkKey(idPrefix = "") {
+    if (keyState === "ok") return { ready: true, message: "" };
+    if (keyReady || keyState === "checking") return { ready: false, message: "Still checking your key. Try again in a second." };
+    setKeyError(keyError || `Paste your ${provider.name} API key first.`);
+    setKeyState("bad");
+    document.getElementById(`${idPrefix}api-key`)?.focus();
+    return { ready: false, message: "" };
+  }
+
   async function make() {
     setMakeError("");
     // say what's missing and take them there, instead of a disabled button
@@ -184,25 +188,15 @@ export default function ReviewerMaker() {
       return;
     }
     const combined = mode === "combined" && files.length > 1;
-    if (combined && files.reduce((sum, f) => sum + f.size, 0) > MAX_COMBINED) {
+    if (combined && totalSize(files) > MAX_COMBINED) {
       play("error");
       setFileError("Together these PDFs are over 15 MB. Choose One Each, or remove a lesson.");
       return;
     }
-    if (keyState !== "ok" && keyReady) {
+    const key = checkKey();
+    if (!key.ready) {
       play("error");
-      setMakeError("Still checking your key. Try again in a second.");
-      return;
-    }
-    if (keyState !== "ok") {
-      play("error");
-      setKeyError(
-        keyState === "checking"
-          ? "Still checking your key. Try again in a second."
-          : keyError || `Paste your ${provider.name} API key first.`,
-      );
-      setKeyState(keyState === "checking" ? "checking" : "bad");
-      document.getElementById("api-key")?.focus();
+      setMakeError(key.message);
       return;
     }
 
@@ -231,7 +225,7 @@ export default function ReviewerMaker() {
       });
 
       try {
-        const pdfs: LessonPdf[] = await Promise.all(job.map(async (f) => ({ name: f.name, base64: await readBase64(f) })));
+        const pdfs = await readLessons(job);
         const { raw, model } = await runAcrossAis({
           routes,
           call: (ai, key, m, onText) =>
@@ -239,6 +233,8 @@ export default function ReviewerMaker() {
               apiKey: key,
               model: m,
               pdfs,
+              system: REVIEWER_SYSTEM_PROMPT,
+              prompt: reviewerUserPrompt(names),
               onText,
               signal: controller.signal,
             }),
@@ -356,102 +352,108 @@ export default function ReviewerMaker() {
   // her face follows what is happening
   const mood: Mood = stage === "making" ? "sleepy" : makeError || fileError || keyState === "bad" ? "crying" : "happy";
 
-  if (stage === "done" && outcomes.length) {
-    return (
-      <main className="maker maker-result">
-        <ReviewerResult outcomes={outcomes} onNew={startOver} />
-      </main>
-    );
-  }
+  // a finished reviewer takes the whole screen, but only on the card's tab, so it never interrupts a quiz
+  const finished = stage === "done" && outcomes.length > 0;
+  const showResult = finished && view === "card";
 
   const chosenModel = models.find((m) => m.id === modelId);
   const chatStatus = `${provider.name} · ${chosenModel ? chosenModel.label : "Auto"}`;
 
-  return (
-    <main className={`maker show-${view}`}>
-      <Decor />
-      <div className="maker-switch" role="tablist" aria-label="Show">
-        {(["card", "chat"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={view === v}
-            aria-controls={v === "card" ? "maker-main" : "maker-chat"}
-            className={`maker-switch-tab ${view === v ? "is-on" : ""}`}
-            onClick={() => setView(v)}
-          >
-            {v === "card" ? "Card" : "Chat"}
-          </button>
-        ))}
-      </div>
-      <Toggles className="maker-toggles">
-        {stage === "form" && (
-          <button type="button" className="toggle-chip" onClick={openSettings} aria-label="Settings" aria-haspopup="dialog">
-            <span className="toggle-face" aria-hidden="true">
-              <Settings size={18} strokeWidth={2.2} />
-            </span>
-          </button>
-        )}
-      </Toggles>
-      <div className="maker-stage">
-        <div className="maker-main" id="maker-main">
-          <Mascot className="maker-mascot" mood={frozen?.mood ?? mood} size={120} />
-          <section className="maker-card" aria-labelledby="maker-title">
-            <header className="maker-head">
-              <h1 id="maker-title" className="maker-title">
-                Evelyn&rsquo;s Card
-              </h1>
-              <p className="maker-sub">Turn lesson PDFs into reviewers.</p>
-            </header>
+  // once a key works this is only a one-line summary
+  const aiFields = (idPrefix = "") =>
+    loaded &&
+    (formReady ? (
+      <AiSummary
+        provider={formPicker.provider}
+        keyState={formPicker.keyState}
+        models={formPicker.models}
+        modelId={formPicker.modelId}
+        onOpen={openSettings}
+      />
+    ) : (
+      <AiPicker {...formPicker} idPrefix={idPrefix} />
+    ));
 
-            {stage === "making" ? (
-              <MakingProgress {...progress} onCancel={cancel} />
-            ) : (
-              <div className="maker-form">
-                {makeError && (
-                  <p className="maker-alert" role="alert">
-                    {makeError}
-                  </p>
-                )}
-                <LessonDrop files={files} error={fileError} mode={mode} onAdd={addFiles} onRemove={removeFile} onMode={setMode} />
-                {loaded &&
-                  (formReady ? (
-                    <AiSummary
-                      provider={formPicker.provider}
-                      keyState={formPicker.keyState}
-                      models={formPicker.models}
-                      modelId={formPicker.modelId}
-                      onOpen={openSettings}
-                    />
-                  ) : (
-                    <AiPicker {...formPicker} />
-                  ))}
-                <button type="button" className="button button-primary button-wide" onClick={make} data-sfx="none">
-                  {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
-                </button>
-              </div>
-            )}
-          </section>
+  return (
+    <>
+      {finished && (
+        <main className="maker maker-result" hidden={!showResult}>
+          <FeatureSwitch value={view} onChange={setView} className="maker-result-switch" />
+          <ReviewerResult outcomes={outcomes} onNew={startOver} />
+        </main>
+      )}
+      <main className={`maker show-${view}`} hidden={showResult}>
+        <Decor />
+        <FeatureSwitch value={view} onChange={setView} className="maker-switch" />
+        <Toggles className="maker-toggles">
+          {(stage !== "making" || view !== "card") && (
+            <button type="button" className="toggle-chip" onClick={openSettings} aria-label="Settings" aria-haspopup="dialog">
+              <span className="toggle-face" aria-hidden="true">
+                <Settings size={18} strokeWidth={2.2} />
+              </span>
+            </button>
+          )}
+        </Toggles>
+        <div className="maker-stage">
+          <div className="maker-main" id="maker-main">
+            <Mascot className="maker-mascot" mood={frozen?.mood ?? mood} size={120} />
+            <section className="maker-card" aria-labelledby="maker-title">
+              <header className="maker-head">
+                <h1 id="maker-title" className="maker-title">
+                  Evelyn&rsquo;s Card
+                </h1>
+                <p className="maker-sub">Turn lesson PDFs into reviewers.</p>
+              </header>
+
+              {stage === "making" ? (
+                <MakingProgress {...progress} onCancel={cancel} />
+              ) : (
+                <div className="maker-form">
+                  {makeError && (
+                    <p className="maker-alert" role="alert">
+                      {makeError}
+                    </p>
+                  )}
+                  <LessonDrop files={files} error={fileError} mode={mode} onAdd={addFiles} onRemove={removeFile} onMode={setMode} />
+                  {aiFields()}
+                  <button type="button" className="button button-primary button-wide" onClick={make} data-sfx="none">
+                    {files.length > 1 && mode === "each" ? `Make ${files.length} Reviewers` : "Make My Reviewer"}
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+          <EvelynChat
+            className="maker-chat"
+            ready={keyState === "ok"}
+            status={chatStatus}
+            getRoutes={buildRoutes}
+            onOpenSettings={openSettings}
+          />
+          <QuizMaker
+            className="maker-quiz"
+            files={files}
+            fileError={fileError}
+            onFileError={setFileError}
+            onAdd={addFiles}
+            onRemove={removeFile}
+            aiFields={aiFields("quiz-")}
+            keyFailed={formPicker.keyState === "bad"}
+            checkKey={() => checkKey("quiz-")}
+            getRoutes={buildRoutes}
+          />
         </div>
-        <EvelynChat
-          className="maker-chat"
-          ready={keyState === "ok"}
-          status={chatStatus}
-          getRoutes={buildRoutes}
-          onOpenSettings={openSettings}
-        />
-      </div>
-      <footer className="maker-foot">Made with love for Eve</footer>
-      <CheerBubble className="maker-cheer" opening={HELLOS} />
-      <AiSettings open={settingsOpen} onClose={closeSettings}>
-        <AiPicker {...pickerProps} idPrefix="settings-" />
-        <p className="settings-backup">
-          {backups.length
-            ? `Backup: ${backups.join(" and ")}. If ${provider.name} runs out, it takes over by itself.`
-            : `Tip: save a key for another AI too. If ${provider.name} runs out, that one takes over by itself.`}
-        </p>
-      </AiSettings>
-    </main>
+        <footer className="maker-foot">Made with love for Eve</footer>
+        <CheerBubble className="maker-cheer" opening={HELLOS} />
+        <AiSettings open={settingsOpen} onClose={closeSettings}>
+          <AiPicker {...pickerProps} idPrefix="settings-" />
+          <p className="settings-backup">
+            {backups.length
+              ? `Backup: ${backups.join(" and ")}. If ${provider.name} runs out, it takes over by itself.`
+              : `Tip: save a key for another AI too. If ${provider.name} runs out, that one takes over by itself.`}
+          </p>
+        </AiSettings>
+      </main>
+    </>
   );
 }
