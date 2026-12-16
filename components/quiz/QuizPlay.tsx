@@ -18,7 +18,11 @@ const LETTERS = ["A", "B", "C", "D"];
 
 // one question at a time; the answer and its proof from the lesson show right after a tap (ark, 2026-12-16)
 export default function QuizPlay({ questions, answers, note, onAnswer, onFinish }: Props) {
-  const [index, setIndex] = useState(0);
+  // a quiz picked up after a refresh opens on the first question without an answer
+  const [index, setIndex] = useState(() => {
+    const next = questions.findIndex((q) => answers[q.id] === undefined);
+    return next === -1 ? questions.length - 1 : next;
+  });
   const questionRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const current = questions[index];

@@ -87,6 +87,7 @@ export default function ReviewerMaker() {
     /* eslint-disable react-hooks/set-state-in-effect -- reading localStorage has to wait for the browser */
     if (saved.provider) setProviderId(saved.provider);
     if (saved.mode) setMode(saved.mode);
+    if (saved.view) setView(saved.view);
     setKeys(saved.keys ?? {});
     setSavedModels(saved.models ?? {});
     setKeyReady(Boolean(saved.keys?.[saved.provider ?? "gemini"]?.trim()));
@@ -96,8 +97,8 @@ export default function ReviewerMaker() {
 
   // waits for the saved choices to be on screen first, or it would save the empty starting ones over them
   useEffect(() => {
-    if (loaded) saveSettings({ provider: providerId, keys, models: savedModels, mode });
-  }, [loaded, providerId, keys, savedModels, mode]);
+    if (loaded) saveSettings({ provider: providerId, keys, models: savedModels, mode, view });
+  }, [loaded, providerId, keys, savedModels, mode, view]);
 
   // check the key by listing the models it can use, a moment after typing stops
   useEffect(() => {

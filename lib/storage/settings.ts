@@ -8,6 +8,8 @@ export type SavedSettings = {
   keys?: Partial<Record<ProviderId, string>>;
   models?: Partial<Record<ProviderId, string>>;
   mode?: "each" | "combined";
+  // the feature that was open, so a refresh comes back to it
+  view?: "card" | "chat" | "quiz";
 };
 
 export function loadSettings(): SavedSettings {

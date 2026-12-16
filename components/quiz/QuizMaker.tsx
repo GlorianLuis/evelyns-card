@@ -8,6 +8,7 @@ import { runAcrossAis, type Route } from "@/lib/ai/run";
 import { FriendlyError } from "@/lib/ai/types";
 import { MAX_COMBINED, readLessons, totalSize } from "@/lib/lesson/read-lesson";
 import { parseQuiz, shuffle } from "@/lib/quiz/parse";
+import { loadQuiz, saveQuiz } from "@/lib/quiz/progress";
 import { QUIZ_SYSTEM_PROMPT, quizUserPrompt } from "@/lib/quiz/prompt";
 import type { QuizQuestion } from "@/lib/quiz/types";
 import QuizPlay from "./QuizPlay";
@@ -49,7 +50,28 @@ export default function QuizMaker(props: Props) {
   const [roundId, setRoundId] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+
+  // pick up the quiz she was on before a refresh (ark, 2026-12-16)
+  useEffect(() => {
+    const saved = loadQuiz();
+    /* eslint-disable react-hooks/set-state-in-effect -- the saved quiz is only known in the browser */
+    if (saved) {
+      setQuiz(saved.quiz);
+      setRound(saved.round);
+      setAnswers(saved.answers);
+      setNote(saved.note);
+      setStage(saved.stage);
+    }
+    setLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  // saved after every answer; going back to the form lets go of it
+  useEffect(() => {
+    if (loaded) saveQuiz(stage === "playing" || stage === "score" ? { stage, quiz, round, answers, note } : null);
+  }, [loaded, stage, quiz, round, answers, note]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
