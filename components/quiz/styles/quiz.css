@@ -6,53 +6,6 @@
   align-items: center;
 }
 
-.quiz-counts {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  border: 2px solid var(--hairline);
-}
-
-.quiz-count {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  border-radius: 999px;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-/* keeps a 44px tap area */
-.quiz-count::after {
-  content: "";
-  position: absolute;
-  inset: -4px 0;
-}
-
-.quiz-count input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.quiz-count.is-on {
-  background: var(--brand);
-  color: var(--on-brand);
-}
-
-.quiz-count:has(input:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
 /* playing */
 .quiz-top {
   display: flex;

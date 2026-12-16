@@ -2,7 +2,7 @@ import type { QuizQuestion } from "./types";
 
 // finds every complete {...} in the reply. ais don't always keep to one object per line, and a
 // reply that was cut off still gives back the questions that were finished
-function findObjects(raw: string): unknown[] {
+function findObjects(raw: string): { found: unknown[]; cutOff: boolean } {
   const found: unknown[] = [];
   let depth = 0;
   let start = 0;
@@ -27,7 +27,7 @@ function findObjects(raw: string): unknown[] {
       }
     }
   }
-  return found;
+  return { found, cutOff: depth > 0 };
 }
 
 const text = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value).trim() : "");
@@ -42,8 +42,10 @@ export function shuffle<T>(items: T[]): T[] {
   return mixed;
 }
 
-export function parseQuiz(raw: string, fileNames: string[], count: number): QuizQuestion[] {
-  const objects = findObjects(raw).flatMap((o) => {
+// cutOff is true when the ai stopped in the middle of a question
+export function parseQuiz(raw: string, fileNames: string[]): { questions: QuizQuestion[]; cutOff: boolean } {
+  const { found, cutOff } = findObjects(raw);
+  const objects = found.flatMap((o) => {
     const list = (o as { questions?: unknown }).questions;
     return Array.isArray(list) ? list : [o];
   });
@@ -73,7 +75,6 @@ export function parseQuiz(raw: string, fileNames: string[], count: number): Quiz
       quote,
       source: [name ?? "Your lesson", Number.isInteger(page) && page > 0 ? `page ${page}` : ""].filter(Boolean).join(", "),
     });
-    if (questions.length === count) break;
   }
-  return questions;
+  return { questions, cutOff };
 }

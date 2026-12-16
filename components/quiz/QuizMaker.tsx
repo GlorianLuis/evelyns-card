@@ -9,7 +9,7 @@ import { FriendlyError } from "@/lib/ai/types";
 import { MAX_COMBINED, readLessons, totalSize } from "@/lib/lesson/read-lesson";
 import { parseQuiz, shuffle } from "@/lib/quiz/parse";
 import { QUIZ_SYSTEM_PROMPT, quizUserPrompt } from "@/lib/quiz/prompt";
-import { QUIZ_COUNTS, type QuizQuestion } from "@/lib/quiz/types";
+import type { QuizQuestion } from "@/lib/quiz/types";
 import QuizPlay from "./QuizPlay";
 import QuizScore from "./QuizScore";
 import "@/components/shared/styles/button.css";
@@ -40,7 +40,6 @@ const TRIES = 3;
 export default function QuizMaker(props: Props) {
   const { className = "", files, fileError, onFileError, onAdd, onRemove, aiFields, keyFailed, checkKey, getRoutes } = props;
   const [stage, setStage] = useState<Stage>("form");
-  const [count, setCount] = useState<number>(10);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState({ written: 0, modelLabel: "", switchNote: "", lessonName: "" });
 
@@ -112,7 +111,7 @@ export default function QuizMaker(props: Props) {
             model,
             pdfs,
             system: QUIZ_SYSTEM_PROMPT,
-            prompt: quizUserPrompt(names, count),
+            prompt: quizUserPrompt(names),
             onText,
             signal: controller.signal,
           }),
@@ -136,12 +135,12 @@ export default function QuizMaker(props: Props) {
         return;
       }
 
-      const questions = parseQuiz(raw, names, count);
+      const { questions, cutOff } = parseQuiz(raw, names);
       if (!questions.length) {
         throw new FriendlyError("No questions came out of this lesson. Try again, pick another model, or check that the PDF has readable text.");
       }
       setQuiz(questions);
-      setNote(questions.length < count ? `You picked ${count}, but only ${questions.length} could be backed by your lesson.` : "");
+      setNote(cutOff ? "The AI stopped before the end, so the last part of your lesson may be missing. For full coverage, quiz fewer lessons at a time." : "");
       play("success");
       start(questions);
     } catch (problem) {
@@ -175,7 +174,7 @@ export default function QuizMaker(props: Props) {
           <h1 id="quiz-title" className="maker-title">
             Evelyn&rsquo;s Quiz
           </h1>
-          <p className="maker-sub">Multiple choice, only from your lesson.</p>
+          <p className="maker-sub">Multiple choice, covering your whole lesson.</p>
         </header>
 
         {stage === "form" && (
@@ -186,17 +185,6 @@ export default function QuizMaker(props: Props) {
               </p>
             )}
             <LessonDrop idPrefix="quiz-" files={files} error={fileError} onAdd={onAdd} onRemove={onRemove} />
-            <fieldset className="field">
-              <legend className="field-label">How many questions?</legend>
-              <div className="quiz-counts">
-                {QUIZ_COUNTS.map((n) => (
-                  <label key={n} className={`quiz-count ${n === count ? "is-on" : ""}`}>
-                    <input type="radio" name="quiz-count" value={n} checked={n === count} onChange={() => setCount(n)} />
-                    {n}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             {aiFields}
             <button type="button" className="button button-primary button-wide" onClick={makeQuiz} data-sfx="none">
               Make My Quiz
@@ -212,8 +200,8 @@ export default function QuizMaker(props: Props) {
             <p className="making-title">{progress.written ? "Writing your quiz…" : "Reading your lesson…"}</p>
             <p className="making-text">
               {progress.written
-                ? `Question ${Math.min(progress.written, count)} of ${count}.`
-                : `Reading every page of ${progress.lessonName}.`}
+                ? `${progress.written} ${progress.written === 1 ? "question" : "questions"} so far, covering all of ${progress.lessonName}.`
+                : `Reading every page of ${progress.lessonName}. Long lessons can take a few minutes.`}
             </p>
             {progress.modelLabel && <p className="making-model">Using {progress.modelLabel}</p>}
             {progress.switchNote && <p className="making-switch">{progress.switchNote}</p>}

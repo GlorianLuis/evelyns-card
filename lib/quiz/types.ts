@@ -11,5 +11,3 @@ export type QuizQuestion = {
   // where the quote is, e.g. "Week 3.pdf, page 4"
   source: string;
 };
-
-export const QUIZ_COUNTS = [5, 10, 20, 30] as const;
