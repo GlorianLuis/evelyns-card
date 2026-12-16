@@ -22,7 +22,7 @@ export default function FeatureSwitch({ value, onChange, className = "" }: Props
           className={`feature-tab ${value === id ? "is-on" : ""}`}
           onClick={() => onChange(id)}
         >
-          {label}
+          <span className="feature-label">{label}</span>
         </button>
       ))}
     </nav>
