@@ -30,6 +30,12 @@
   --error: #c92a2a;
   --error-soft: #ffe3e3;
   --focus: #ff4fa3;
+  /* the pink folder a finished reviewer sits in (ark, 2026-12-17) */
+  --folder: #ffb3d6;
+  --folder-text: #4a0a2c;
+  --folder-soft: rgba(255, 255, 255, 0.6);
+  --folder-action: #8f0f55;
+  --folder-on-action: #ffffff;
 
   --font-body: var(--font-nunito), system-ui, sans-serif;
   --font-display: var(--font-fredoka), var(--font-nunito), system-ui, sans-serif;
@@ -68,6 +74,7 @@
   --error: #ff8787;
   --error-soft: rgba(255, 135, 135, 0.14);
   --focus: #ff9cc9;
+  --folder: #ff9cc9;
   color-scheme: dark;
 }
 

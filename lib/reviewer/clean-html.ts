@@ -16,8 +16,15 @@ export function cleanReviewerHtml(raw: string): CleanReviewer {
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
     .replace(/<link\b[^>]*>/gi, "");
 
-  const notesMatch = html.match(/<meta\s+name=["']reviewer-notes["']\s+content=["']([^"']*)["']/i);
-  return { html, notes: notesMatch ? notesMatch[1] : "" };
+  // the notes often quote words from the slides, so they only end at the quote that closes the tag
+  const notesMatch = html.match(/<meta\s+name=["']reviewer-notes["']\s+content=(["'])([\s\S]*?)\1\s*\/?>/i);
+  return { html, notes: notesMatch ? decodeEntities(notesMatch[2]).trim() : "" };
+}
+
+const ENTITIES: Record<string, string> = { quot: '"', apos: "'", "#39": "'", "#x27": "'", lt: "<", gt: ">", amp: "&" };
+
+function decodeEntities(text: string) {
+  return text.replace(/&(quot|apos|#39|#x27|lt|gt|amp);/gi, (_, name: string) => ENTITIES[name.toLowerCase()]);
 }
 
 // a reply that never reached </html> was cut off

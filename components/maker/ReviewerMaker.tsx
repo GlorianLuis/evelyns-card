@@ -379,8 +379,7 @@ export default function ReviewerMaker() {
     <>
       {finished && (
         <main className="maker maker-result" hidden={!showResult}>
-          <FeatureSwitch value={view} onChange={setView} className="maker-result-switch" />
-          <ReviewerResult outcomes={outcomes} onNew={startOver} />
+          <ReviewerResult outcomes={outcomes} onNew={startOver} features={<FeatureSwitch value={view} onChange={setView} />} />
         </main>
       )}
       <main className={`maker show-${view}`} hidden={showResult}>
