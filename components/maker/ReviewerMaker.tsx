@@ -22,6 +22,7 @@ import { cleanReviewerHtml, looksComplete } from "@/lib/reviewer/clean-html";
 import { MAX_COMBINED, readLessons, totalSize } from "@/lib/lesson/read-lesson";
 import { REVIEWER_SYSTEM_PROMPT, reviewerUserPrompt } from "@/lib/reviewer/prompt";
 import { reviewerTitle, type ReviewerOutcome } from "@/lib/reviewer/outcome";
+import { loadReviewers, saveReviewers } from "@/lib/reviewer/saved";
 import { loadSettings, saveSettings } from "@/lib/storage/settings";
 import "@/components/shared/styles/button.css";
 import "./styles/maker.css";
@@ -84,6 +85,7 @@ export default function ReviewerMaker() {
   // restore the last choices from this browser
   useEffect(() => {
     const saved = loadSettings();
+    const reviewers = loadReviewers();
     /* eslint-disable react-hooks/set-state-in-effect -- reading localStorage has to wait for the browser */
     if (saved.provider) setProviderId(saved.provider);
     if (saved.mode) setMode(saved.mode);
@@ -91,6 +93,10 @@ export default function ReviewerMaker() {
     setKeys(saved.keys ?? {});
     setSavedModels(saved.models ?? {});
     setKeyReady(Boolean(saved.keys?.[saved.provider ?? "gemini"]?.trim()));
+    if (reviewers.length) {
+      setOutcomes(reviewers);
+      setStage("done");
+    }
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
@@ -99,6 +105,11 @@ export default function ReviewerMaker() {
   useEffect(() => {
     if (loaded) saveSettings({ provider: providerId, keys, models: savedModels, mode, view });
   }, [loaded, providerId, keys, savedModels, mode, view]);
+
+  // kept until she starts a new reviewer
+  useEffect(() => {
+    if (loaded) saveReviewers(outcomes);
+  }, [loaded, outcomes]);
 
   // check the key by listing the models it can use, a moment after typing stops
   useEffect(() => {
