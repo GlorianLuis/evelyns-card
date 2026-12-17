@@ -7,8 +7,9 @@ export async function* readSseJson(response: Response): AsyncGenerator<Record<st
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    // cleaned as a whole, since a line break can arrive split across two chunks; the last event
+    // still counts when the stream ends without a blank line after it
+    buffer = (buffer + (done ? `${decoder.decode()}\n\n` : decoder.decode(value, { stream: true }))).replace(/\r\n/g, "\n");
 
     let split: number;
     while ((split = buffer.indexOf("\n\n")) !== -1) {
@@ -26,6 +27,7 @@ export async function* readSseJson(response: Response): AsyncGenerator<Record<st
         // a malformed event is skipped, the rest of the stream still counts
       }
     }
+    if (done) break;
   }
 }
 
