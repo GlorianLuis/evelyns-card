@@ -16,7 +16,7 @@ import FeatureSwitch, { type Feature } from "@/components/shared/FeatureSwitch";
 import MakingProgress from "./MakingProgress";
 import ReviewerResult from "./ReviewerResult";
 import { PROVIDERS, getProvider } from "@/lib/ai/providers";
-import { runAcrossAis, type Route } from "@/lib/ai/run";
+import { LESSON_PATIENCE, runAcrossAis, switchMessage, type Route } from "@/lib/ai/run";
 import { AUTO_MODEL, FriendlyError, type ModelOption, type ProviderId } from "@/lib/ai/types";
 import { cleanReviewerHtml, looksComplete } from "@/lib/reviewer/clean-html";
 import { MAX_COMBINED, readLessons, totalSize } from "@/lib/lesson/read-lesson";
@@ -212,7 +212,7 @@ export default function ReviewerMaker() {
       const pdfs = await readLessons(job);
       const { raw, model } = await runAcrossAis({
         routes,
-        call: (ai, key, m, onText) =>
+        call: (ai, key, m, onText, signal) =>
           ai.generate({
             apiKey: key,
             model: m,
@@ -223,14 +223,15 @@ export default function ReviewerMaker() {
             signal,
           }),
         tries: AUTO_TRIES,
+        patience: LESSON_PATIENCE,
         signal,
-        onModel: (m, ai, switchedFrom) => {
+        onModel: (m, ai, switchedFrom, wentQuiet) => {
           words = 0;
           setProgress((p) => ({
             ...p,
             words: 0,
             modelLabel: m.label,
-            switchNote: switchedFrom ? `${switchedFrom.name} ran out for now, so ${ai.name} took over.` : p.switchNote,
+            switchNote: switchMessage(m, ai, switchedFrom, wentQuiet) || p.switchNote,
           }));
         },
         onText: (chunk) => {

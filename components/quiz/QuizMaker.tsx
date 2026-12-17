@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Mascot, { type Mood } from "@/components/shared/Mascot";
 import LessonDrop from "@/components/maker/LessonDrop";
 import { play } from "@/lib/sound/sfx";
-import { runAcrossAis, type Route } from "@/lib/ai/run";
+import { LESSON_PATIENCE, runAcrossAis, switchMessage, type Route } from "@/lib/ai/run";
 import { FriendlyError } from "@/lib/ai/types";
 import { MAX_COMBINED, readLessons, totalSize } from "@/lib/lesson/read-lesson";
 import { parseQuiz, shuffle } from "@/lib/quiz/parse";
@@ -126,8 +126,9 @@ export default function QuizMaker(props: Props) {
       const { raw } = await runAcrossAis({
         routes: getRoutes(),
         tries: TRIES,
+        patience: LESSON_PATIENCE,
         signal: controller.signal,
-        call: (ai, apiKey, model, onText) =>
+        call: (ai, apiKey, model, onText, signal) =>
           ai.generate({
             apiKey,
             model,
@@ -135,15 +136,15 @@ export default function QuizMaker(props: Props) {
             system: QUIZ_SYSTEM_PROMPT,
             prompt: quizUserPrompt(names),
             onText,
-            signal: controller.signal,
+            signal,
           }),
-        onModel: (model, ai, switchedFrom) => {
+        onModel: (model, ai, switchedFrom, wentQuiet) => {
           written = "";
           setProgress((p) => ({
             ...p,
             written: 0,
             modelLabel: model.label,
-            switchNote: switchedFrom ? `${switchedFrom.name} ran out for now, so ${ai.name} took over.` : p.switchNote,
+            switchNote: switchMessage(model, ai, switchedFrom, wentQuiet) || p.switchNote,
           }));
         },
         onText: (chunk) => {

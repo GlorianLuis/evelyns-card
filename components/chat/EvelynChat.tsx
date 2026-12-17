@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import Image from "next/image";
 import { ArrowUp, RotateCcw, Settings, Square } from "lucide-react";
 import { play } from "@/lib/sound/sfx";
-import { runAcrossAis, type Route } from "@/lib/ai/run";
+import { CHAT_PATIENCE, runAcrossAis, type Route } from "@/lib/ai/run";
 import { FriendlyError } from "@/lib/ai/types";
 import { CHAT_CONTEXT_MESSAGES, CHAT_SYSTEM_PROMPT } from "@/lib/chat/prompt";
 import { loadChat, newId, saveChat, type ChatEntry } from "@/lib/chat/history";
@@ -29,8 +29,6 @@ const SUGGESTIONS = [
 ];
 // how many models auto tries on each ai, same as for reviewers
 const TRIES = 3;
-// generous, because some models think quietly before they write
-const FIRST_WORD_WITHIN = 45_000;
 
 // evelyn's chat: a study buddy beside the card, using the same ai and key (ark, 2026-12-13)
 export default function EvelynChat({ className = "", ready, status, getRoutes, onOpenSettings }: Props) {
@@ -110,7 +108,7 @@ export default function EvelynChat({ className = "", ready, status, getRoutes, o
         routes: getRoutes(),
         tries: TRIES,
         signal: controller.signal,
-        firstWordWithin: FIRST_WORD_WITHIN,
+        patience: CHAT_PATIENCE,
         call: (ai, apiKey, model, onText, signal) =>
           ai.chat({
             apiKey,
@@ -121,6 +119,8 @@ export default function EvelynChat({ className = "", ready, status, getRoutes, o
             signal,
           }),
         onModel: (_model, ai, switchedFrom) => {
+          // a reply that went quiet halfway starts over
+          if (written) show("");
           written = "";
           if (switchedFrom) setSwitchNote(`${switchedFrom.name} ran out for now, so ${ai.name} is answering.`);
         },
