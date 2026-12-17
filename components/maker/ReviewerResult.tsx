@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, CircleAlert, Download, FileDown, Info, LoaderCircle } from "lucide-react";
+import { ArrowLeft, CircleAlert, Download, FileDown, Info, LoaderCircle, RotateCcw } from "lucide-react";
 import Mascot from "@/components/shared/Mascot";
 import Toggles from "@/components/shared/Toggles";
 import type { ReviewerOutcome } from "@/lib/reviewer/outcome";
@@ -16,6 +16,11 @@ type Props = {
   onNew: () => void;
   // the card | chat | quiz switch, shown in this page's top row
   features: ReactNode;
+  // which reviewer was last made again, and why that didn't work
+  remake: { index: number | null; error: string };
+  // false after a refresh: the pdf has to be chosen again
+  hasLesson: (index: number) => boolean;
+  onRemake: (index: number, picked?: File[]) => void;
 };
 
 // on phones the last lines need room to scroll above the floating bar. this is only for the screen:
@@ -27,9 +32,11 @@ function withBarRoom(html: string) {
 }
 
 // the finished reviewer is a sheet of paper in a pink folder, with one tab per lesson (ark, 2026-12-17)
-export default function ReviewerResult({ outcomes, onNew, features }: Props) {
+export default function ReviewerResult({ outcomes, onNew, features, remake, hasLesson, onRemake }: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const [active, setActive] = useState(() => Math.max(0, outcomes.findIndex((o) => o.ok)));
+  const pickRef = useRef<HTMLInputElement>(null);
+  // comes back to the reviewer that was just made again
+  const [active, setActive] = useState(() => remake.index ?? Math.max(0, outcomes.findIndex((o) => o.ok)));
   const [saving, setSaving] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const current = outcomes[active];
@@ -86,6 +93,33 @@ export default function ReviewerResult({ outcomes, onNew, features }: Props) {
   }
 
   const name = (outcome: ReviewerOutcome) => outcome.title.replace(/ - reviewer$/, "");
+
+  const canRemake = hasLesson(active);
+  const remakeError = remake.index === active ? remake.error : "";
+  const remakeButton = (
+    <>
+      <button
+        type="button"
+        className="button button-small result-remake"
+        onClick={() => (canRemake ? onRemake(active) : pickRef.current?.click())}
+      >
+        <RotateCcw size={18} aria-hidden="true" />
+        {canRemake ? "Make It Again" : "Choose PDF Again"}
+      </button>
+      <input
+        ref={pickRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple={/^\d+ lessons - reviewer$/.test(current.title)}
+        hidden
+        onChange={(event) => {
+          const picked = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (picked.length) onRemake(active, picked);
+        }}
+      />
+    </>
+  );
 
   return (
     <div className="result">
@@ -173,9 +207,17 @@ export default function ReviewerResult({ outcomes, onNew, features }: Props) {
           </div>
 
           {current.ok && current.truncated && (
-            <p className="result-warn">
-              The AI stopped before the end, so the last part may be missing. Try again, or split the lesson into smaller PDFs.
-            </p>
+            <div className="result-warn">
+              <div>
+                <p>The AI stopped before the end, so the last part may be missing. Make it again, or split the lesson into smaller PDFs.</p>
+                {remakeError && (
+                  <p className="result-remake-error" role="alert">
+                    {remakeError}
+                  </p>
+                )}
+              </div>
+              {remakeButton}
+            </div>
           )}
           {notes && (
             <>
@@ -200,7 +242,8 @@ export default function ReviewerResult({ outcomes, onNew, features }: Props) {
             <div className="result-failed" role="alert">
               <Mascot mood="crying" size={120} />
               <p className="result-failed-title">This one didn&rsquo;t work</p>
-              <p>{current.error}</p>
+              <p>{remakeError || current.error}</p>
+              {remakeButton}
             </div>
           )}
         </section>

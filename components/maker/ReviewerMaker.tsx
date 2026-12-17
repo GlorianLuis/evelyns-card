@@ -77,6 +77,10 @@ export default function ReviewerMaker() {
   });
   const [makeError, setMakeError] = useState("");
   const [outcomes, setOutcomes] = useState<ReviewerOutcome[]>([]);
+  // the pdfs behind each finished reviewer, to make one again; a refresh loses them, since pdfs aren't saved
+  const [lessons, setLessons] = useState<(File[] | undefined)[]>([]);
+  // the reviewer last made again, and why that didn't work
+  const [remake, setRemake] = useState<{ index: number | null; error: string }>({ index: null, error: "" });
 
   const abortRef = useRef<AbortController | null>(null);
   const provider = getProvider(providerId);
@@ -190,6 +194,99 @@ export default function ReviewerMaker() {
     return { ready: false, message: "" };
   }
 
+  // one reviewer from its pdfs; nothing comes back when she stopped it
+  async function makeOne(job: File[], routes: Route[], signal: AbortSignal, step: number, steps: number): Promise<ReviewerOutcome | null> {
+    const names = job.map((f) => f.name);
+    const title = reviewerTitle(names);
+    let words = 0;
+    setProgress({
+      words: 0,
+      step,
+      steps,
+      lessonName: names.length > 1 ? `${names.length} lessons` : names[0],
+      modelLabel: routes[0].candidates?.[0]?.label ?? "",
+      switchNote: "",
+    });
+
+    try {
+      const pdfs = await readLessons(job);
+      const { raw, model } = await runAcrossAis({
+        routes,
+        call: (ai, key, m, onText) =>
+          ai.generate({
+            apiKey: key,
+            model: m,
+            pdfs,
+            system: REVIEWER_SYSTEM_PROMPT,
+            prompt: reviewerUserPrompt(names),
+            onText,
+            signal,
+          }),
+        tries: AUTO_TRIES,
+        signal,
+        onModel: (m, ai, switchedFrom) => {
+          words = 0;
+          setProgress((p) => ({
+            ...p,
+            words: 0,
+            modelLabel: m.label,
+            switchNote: switchedFrom ? `${switchedFrom.name} ran out for now, so ${ai.name} took over.` : p.switchNote,
+          }));
+        },
+        onText: (chunk) => {
+          words += chunk.split(/\s+/).filter(Boolean).length;
+          setProgress((p) => ({ ...p, words }));
+        },
+      });
+      if (!/<html|<body|<h1|<table/i.test(raw)) {
+        throw new FriendlyError("The AI didn't send back a reviewer. Try again, or pick another model.");
+      }
+      return { ok: true, title, ...cleanReviewerHtml(raw), truncated: !looksComplete(raw), modelLabel: model.label };
+    } catch (error) {
+      return signal.aborted ? null : { ok: false, title, error: friendlyMessage(error) };
+    }
+  }
+
+  // makes one finished reviewer again, when the ai stopped early or it didn't work (ark, 2026-12-17).
+  // the old one stays until the new one is ready, so stopping or an error never loses it
+  async function makeAgain(index: number, picked?: File[]) {
+    const job = picked ?? lessons[index];
+    if (!job?.length) return;
+    const fail = (error: string) => {
+      play("error");
+      setRemake({ index, error });
+    };
+    if (job.some((f) => f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf"))) return fail("That isn't a PDF. Choose the lesson PDF.");
+    if (totalSize(job) > MAX_COMBINED) return fail("That's over 15 MB. Choose a smaller PDF.");
+    if (keyState !== "ok") {
+      return fail(
+        keyState === "checking"
+          ? "Still checking your key. Try again in a second."
+          : `Your ${provider.name} key isn't working. Fix it in Settings on the Chat tab, then come back.`,
+      );
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    play("start");
+    setRemake({ index, error: "" });
+    setStage("making");
+    const made = await makeOne(job, buildRoutes(), controller.signal, 1, 1);
+    abortRef.current = null;
+    setStage("done");
+    if (!made) return;
+    setLessons((prev) => Object.assign([...prev], { [index]: job }));
+    if (!made.ok) return fail(made.error);
+
+    const old = outcomes[index];
+    // cut off again: keep whichever one got further
+    if (made.truncated && old.ok && old.html.length > made.html.length) {
+      return fail("It stopped early again, so the longer one was kept.");
+    }
+    play("success");
+    setOutcomes((prev) => prev.map((o, i) => (i === index ? made : o)));
+  }
+
   async function make() {
     setMakeError("");
     // say what's missing and take them there, instead of a disabled button
@@ -213,7 +310,6 @@ export default function ReviewerMaker() {
     }
 
     const routes = buildRoutes();
-    const candidates = routes[0].candidates ?? [];
     const jobs = combined ? [files] : files.map((f) => [f]);
 
     const controller = new AbortController();
@@ -224,70 +320,17 @@ export default function ReviewerMaker() {
 
     for (const [index, job] of jobs.entries()) {
       if (controller.signal.aborted) break;
-      const names = job.map((f) => f.name);
-      const title = reviewerTitle(names);
-      let words = 0;
-      setProgress({
-        words: 0,
-        step: index + 1,
-        steps: jobs.length,
-        lessonName: combined ? `${names.length} lessons` : names[0],
-        modelLabel: candidates[0]?.label ?? "",
-        switchNote: "",
-      });
-
-      try {
-        const pdfs = await readLessons(job);
-        const { raw, model } = await runAcrossAis({
-          routes,
-          call: (ai, key, m, onText) =>
-            ai.generate({
-              apiKey: key,
-              model: m,
-              pdfs,
-              system: REVIEWER_SYSTEM_PROMPT,
-              prompt: reviewerUserPrompt(names),
-              onText,
-              signal: controller.signal,
-            }),
-          tries: AUTO_TRIES,
-          signal: controller.signal,
-          onModel: (m, ai, switchedFrom) => {
-            words = 0;
-            setProgress((p) => ({
-              ...p,
-              words: 0,
-              modelLabel: m.label,
-              switchNote: switchedFrom ? `${switchedFrom.name} ran out for now, so ${ai.name} took over.` : p.switchNote,
-            }));
-          },
-          onText: (chunk) => {
-            words += chunk.split(/\s+/).filter(Boolean).length;
-            setProgress((p) => ({ ...p, words }));
-          },
-        });
-        if (!/<html|<body|<h1|<table/i.test(raw)) {
-          throw new FriendlyError("The AI didn't send back a reviewer. Try again, or pick another model.");
-        }
-        done.push({
-          ok: true,
-          title,
-          ...cleanReviewerHtml(raw),
-          truncated: !looksComplete(raw),
-          modelLabel: model.label,
-        });
-      } catch (error) {
-        if (controller.signal.aborted) break;
-        // with one reviewer, go back to the form; with several, keep going and show this one as failed
-        if (jobs.length === 1) {
-          play("error");
-          setMakeError(friendlyMessage(error));
-          setStage("form");
-          abortRef.current = null;
-          return;
-        }
-        done.push({ ok: false, title, error: friendlyMessage(error) });
+      const outcome = await makeOne(job, routes, controller.signal, index + 1, jobs.length);
+      if (!outcome) break;
+      // with one reviewer, go back to the form; with several, keep going and show this one as failed
+      if (!outcome.ok && jobs.length === 1) {
+        play("error");
+        setMakeError(outcome.error);
+        setStage("form");
+        abortRef.current = null;
+        return;
       }
+      done.push(outcome);
     }
 
     abortRef.current = null;
@@ -295,6 +338,8 @@ export default function ReviewerMaker() {
     if (done.some((o) => o.ok)) {
       play("success");
       setOutcomes(done);
+      setLessons(jobs);
+      setRemake({ index: null, error: "" });
       setStage("done");
     } else {
       if (!controller.signal.aborted && done[0] && !done[0].ok) {
@@ -324,6 +369,8 @@ export default function ReviewerMaker() {
 
   function startOver() {
     setOutcomes([]);
+    setLessons([]);
+    setRemake({ index: null, error: "" });
     setFiles([]);
     setStage("form");
   }
@@ -390,7 +437,14 @@ export default function ReviewerMaker() {
     <>
       {finished && (
         <main className="maker maker-result" hidden={!showResult}>
-          <ReviewerResult outcomes={outcomes} onNew={startOver} features={<FeatureSwitch value={view} onChange={setView} />} />
+          <ReviewerResult
+            outcomes={outcomes}
+            onNew={startOver}
+            remake={remake}
+            hasLesson={(index) => Boolean(lessons[index])}
+            onRemake={makeAgain}
+            features={<FeatureSwitch value={view} onChange={setView} />}
+          />
         </main>
       )}
       <main className={`maker show-${view}`} hidden={showResult}>

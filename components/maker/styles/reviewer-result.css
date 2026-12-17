@@ -196,12 +196,32 @@
 
 .result-warn {
   flex: none;
-  padding: 8px 12px;
-  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 16px;
   background: #ffffff;
   color: #b42323;
   font-size: 14px;
   font-weight: 700;
+}
+
+.result-remake-error {
+  margin-top: 4px;
+  color: var(--folder-text);
+}
+
+.result-remake {
+  flex: none;
+  background: var(--folder);
+  color: var(--folder-text);
+  white-space: nowrap;
+}
+
+.result-failed .result-remake {
+  margin-top: 8px;
 }
 
 /* the reviewer itself scrolls inside the frame; the page around it doesn't */
@@ -317,6 +337,16 @@
   }
   .result-actions :focus-visible {
     outline-color: var(--focus);
+  }
+
+  .result-warn {
+    padding: 8px 8px 8px 12px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .result-remake {
+    padding: 0 12px;
+    font-size: 14px;
   }
 
   .result-notes {
