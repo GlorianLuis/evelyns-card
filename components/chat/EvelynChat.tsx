@@ -29,6 +29,8 @@ const SUGGESTIONS = [
 ];
 // how many models auto tries on each ai, same as for reviewers
 const TRIES = 3;
+// generous, because some models think quietly before they write
+const FIRST_WORD_WITHIN = 45_000;
 
 // evelyn's chat: a study buddy beside the card, using the same ai and key (ark, 2026-12-13)
 export default function EvelynChat({ className = "", ready, status, getRoutes, onOpenSettings }: Props) {
@@ -108,14 +110,15 @@ export default function EvelynChat({ className = "", ready, status, getRoutes, o
         routes: getRoutes(),
         tries: TRIES,
         signal: controller.signal,
-        call: (ai, apiKey, model, onText) =>
+        firstWordWithin: FIRST_WORD_WITHIN,
+        call: (ai, apiKey, model, onText, signal) =>
           ai.chat({
             apiKey,
             model,
             system: CHAT_SYSTEM_PROMPT,
             messages,
             onText,
-            signal: controller.signal,
+            signal,
           }),
         onModel: (_model, ai, switchedFrom) => {
           written = "";
